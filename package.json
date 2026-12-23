@@ -1,6 +1,6 @@
 {
   "name": "nostr-agent-interface",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "API/CLI-first Nostr agent interface with optional MCP compatibility",
   "main": "build/index.js",
   "type": "module",
@@ -30,7 +30,11 @@
     "release:major": "bun run prerelease && npm version major"
   },
   "files": [
-    "build"
+    "build",
+    "!build/__tests__",
+    "!build/bun.setup.js",
+    "!build/scripts",
+    "!build/src"
   ],
   "keywords": [
     "nostr",
@@ -60,7 +64,8 @@
     "light-bolt11-decoder": "^3.2.0",
     "snstr": "^1.0.0",
     "ws": "^8.16.1",
-    "zod": "^3.24.2"
+    "zod": "^3.24.2",
+    "zod-to-json-schema": "^3.24.6"
   },
   "devDependencies": {
     "@types/bun": "^1.1.14",

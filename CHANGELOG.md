@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-23
+
+### Breaking changes
+- The npm binaries and build scripts now require Node.js 22 or newer. Upgrade Node.js before installing this release.
+
 ### Changed
-- Upgraded `snstr` from 0.3.2 to 1.0.0. Relay queries now use `fetchMany`, and note and profile publishing count accepted relays from the publish report. Node.js users need version 22 or newer.
+- Upgraded `snstr` from 0.3.2 to 1.0.0. Relay queries now use `fetchMany`, and note and profile publishing count accepted relays from the publish report.
+- All 48 tools keep their existing names and input schemas across the CLI, HTTP API, and MCP.
+
+### Fixed
+- Both npm commands now start correctly when invoked through a symlink.
+- Declared the CLI and API schema converter as a direct dependency and excluded test and development files from the npm package.
 
 ## [3.1.0] - 2026-04-04
 
