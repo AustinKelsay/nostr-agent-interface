@@ -5,7 +5,6 @@ import {
   type Kind,
 } from "../utils/index.js";
 import { generateKeypair, createEvent, getEventHash, signEvent, decode as nip19decode } from "snstr";
-import type { PublishResponse } from "snstr";
 import { getFreshPool } from "../utils/index.js";
 import { schnorr } from '@noble/curves/secp256k1';
 
@@ -159,19 +158,8 @@ export async function postAnonymousNote(
       
       const publicKey = keys.publicKey;
       
-      // Publish to relays and wait for actual relay OK responses
-      const pubPromises = pool.publish(relays, signedNote);
-      
-      // Wait for all publish attempts to complete or timeout
-      const results = await Promise.allSettled(pubPromises);
-      
-      // Check if at least one relay actually accepted the event
-      // A fulfilled promise means relay responded, but we need to check if it accepted
-      const successCount = results.filter((r: PromiseSettledResult<PublishResponse>) =>
-        r.status === "fulfilled" && r.value?.success === true
-      ).length;
-      
-      if (successCount === 0) {
+      const { accepted } = await pool.publish(relays, signedNote);
+      if (accepted.length === 0) {
         return {
           success: false,
           message: 'Failed to publish note to any relay',
@@ -180,7 +168,7 @@ export async function postAnonymousNote(
       
       return {
         success: true,
-        message: `Note published to ${successCount}/${relays.length} relays`,
+        message: `Note published to ${accepted.length}/${relays.length} relays`,
         noteId: signedNote.id,
         publicKey: publicKey,
       };
@@ -337,19 +325,8 @@ export async function publishNote(
     const pool = poolFactory(relays);
     
     try {
-      // Publish to relays and wait for actual relay OK responses
-      const pubPromises = pool.publish(relays, signedNote);
-      
-      // Wait for all publish attempts to complete or timeout
-      const results = await Promise.allSettled(pubPromises);
-      
-      // Check if at least one relay actually accepted the event
-      // A fulfilled promise means relay responded, but we need to check if it accepted
-      const successCount = results.filter((r: PromiseSettledResult<PublishResponse>) =>
-        r.status === "fulfilled" && r.value?.success === true
-      ).length;
-      
-      if (successCount === 0) {
+      const { accepted } = await pool.publish(relays, signedNote);
+      if (accepted.length === 0) {
         return {
           success: false,
           message: 'Failed to publish note to any relay',
@@ -358,7 +335,7 @@ export async function publishNote(
       
       return {
         success: true,
-        message: `Note published to ${successCount}/${relays.length} relays`,
+        message: `Note published to ${accepted.length}/${relays.length} relays`,
         noteId: signedNote.id,
       };
     } catch (error) {

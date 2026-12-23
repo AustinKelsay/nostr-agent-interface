@@ -1,4 +1,6 @@
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import http from "node:http";
+import * as toolRuntime from "../app/tool-runtime.js";
 
 type MockState = {
   listToolsResponse: unknown;
@@ -80,16 +82,11 @@ const createServerMock = mock((handler: RequestHandler) => {
   return server;
 });
 
-mock.module("node:http", () => ({
-  default: {
-    createServer: createServerMock,
-  },
-  createServer: createServerMock,
-}));
-
-mock.module("../app/tool-runtime.js", () => ({
-  createInProcessToolRuntime: createToolRuntimeMock,
-}));
+// Restorable spies keep the real HTTP server available to the parity suite.
+spyOn(http, "createServer").mockImplementation(createServerMock as unknown as typeof http.createServer);
+spyOn(toolRuntime, "createInProcessToolRuntime").mockImplementation(
+  createToolRuntimeMock as unknown as typeof toolRuntime.createInProcessToolRuntime,
+);
 
 import { runApi, sanitizeForAuditLogs, sanitizeHeadersForAuditLogs } from "../app/api.js";
 

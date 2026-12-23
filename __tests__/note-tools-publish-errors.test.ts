@@ -15,7 +15,7 @@ async function loadNoteToolsWithMock(): Promise<{
 }> {
   const mockPool: MockPool = {
     close: mock(async () => {}),
-    publish: mock(() => [] as Promise<{ success: boolean }>[]),
+    publish: mock(async (relays: string[]) => ({ accepted: relays })),
   };
   const getFreshPoolMock = mock(() => mockPool);
 
@@ -38,10 +38,6 @@ describe('note-tools publish error paths', () => {
     mockPool.publish.mockClear();
     getFreshPoolMock.mockClear();
     getFreshPoolMock.mockImplementation(() => mockPool);
-    mockPool.publish.mockImplementation(() => [
-      Promise.resolve({ success: true }),
-      Promise.resolve({ success: true }),
-    ]);
   });
 
   afterEach(() => {
@@ -65,10 +61,7 @@ describe('note-tools publish error paths', () => {
   };
 
   it('postAnonymousNote returns failure when no relay accepts the event', async () => {
-    mockPool.publish.mockReturnValue([
-      Promise.resolve({ success: false }),
-      Promise.reject(new Error('relay timeout')),
-    ]);
+    mockPool.publish.mockResolvedValue({ accepted: [] });
 
     const result = await tools.postAnonymousNote('hello', ['wss://relay.one', 'wss://relay.two']);
 
@@ -102,10 +95,7 @@ describe('note-tools publish error paths', () => {
   });
 
   it('publishNote returns failure when no relay accepts the signed note', async () => {
-    mockPool.publish.mockReturnValue([
-      Promise.resolve({ success: false }),
-      Promise.reject(new Error('relay offline')),
-    ]);
+    mockPool.publish.mockResolvedValue({ accepted: [] });
 
     const result = await tools.publishNote(signedNote, ['wss://relay.one', 'wss://relay.two']);
 

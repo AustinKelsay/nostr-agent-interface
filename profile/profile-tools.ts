@@ -3,7 +3,6 @@ import {
   DEFAULT_RELAYS
 } from "../utils/index.js";
 import { generateKeypair, createEvent, getEventHash, signEvent, decode as nip19decode, encodePublicKey, encodePrivateKey } from "snstr";
-import type { PublishResponse } from "snstr";
 import { getFreshPool } from "../utils/index.js";
 import { schnorr } from '@noble/curves/secp256k1';
 
@@ -14,10 +13,6 @@ let poolFactory: ProfileToolsPoolFactory = getFreshPool;
 
 export function __setProfileToolsPoolFactoryForTests(factory?: ProfileToolsPoolFactory): void {
   poolFactory = factory ?? getFreshPool;
-}
-
-function countPublishSuccesses(results: PromiseSettledResult<PublishResponse>[]): number {
-  return results.filter((r) => r.status === "fulfilled" && r.value?.success === true).length;
 }
 
 // Schema for createKeypair tool
@@ -188,16 +183,8 @@ export async function createProfile(
         };
       }
       
-      // Publish to relays - pool.publish returns array of promises
-      const pubPromises = pool.publish(relays, signedProfile);
-      
-      // Wait for all publish attempts to complete or timeout
-      const results = await Promise.allSettled(pubPromises);
-      
-      // Check if at least one relay accepted the profile
-      const successCount = countPublishSuccesses(results);
-      
-      if (successCount === 0) {
+      const { accepted } = await pool.publish(relays, signedProfile);
+      if (accepted.length === 0) {
         return {
           success: false,
           message: 'Failed to publish profile to any relay',
@@ -206,7 +193,7 @@ export async function createProfile(
       
       return {
         success: true,
-        message: `Profile published to ${successCount}/${relays.length} relays`,
+        message: `Profile published to ${accepted.length}/${relays.length} relays`,
         eventId: signedProfile.id,
         publicKey: publicKey,
       };
@@ -302,16 +289,8 @@ export async function postNote(
         };
       }
       
-      // Publish to relays - pool.publish returns array of promises
-      const pubPromises = pool.publish(relays, signedNote);
-      
-      // Wait for all publish attempts to complete or timeout
-      const results = await Promise.allSettled(pubPromises);
-      
-      // Check if at least one relay accepted the note
-      const successCount = countPublishSuccesses(results);
-      
-      if (successCount === 0) {
+      const { accepted } = await pool.publish(relays, signedNote);
+      if (accepted.length === 0) {
         return {
           success: false,
           message: 'Failed to publish note to any relay',
@@ -320,7 +299,7 @@ export async function postNote(
       
       return {
         success: true,
-        message: `Note published to ${successCount}/${relays.length} relays`,
+        message: `Note published to ${accepted.length}/${relays.length} relays`,
         noteId: signedNote.id,
         publicKey: publicKey,
       };
