@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMainModule } from "../utils/is-main-module.js";
 import { startMcpStdioServer } from "../index.js";
 import { runApi } from "./api.js";
 import { runCli } from "./cli.js";
@@ -47,14 +46,7 @@ async function main() {
   throw new Error(`Unknown mode: ${mode}`);
 }
 
-function isMainModule(): boolean {
-  if (!process.argv[1]) {
-    return false;
-  }
-  return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-}
-
-if (isMainModule()) {
+if (isMainModule(import.meta.url)) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

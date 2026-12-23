@@ -2,8 +2,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMainModule } from "./utils/is-main-module.js";
 import WebSocket from "ws";
 import { type ZodTypeAny } from "zod";
 import {
@@ -2168,14 +2167,7 @@ function attachProcessHandlers() {
   });
 }
 
-function isMainModule(): boolean {
-  if (!process.argv[1]) {
-    return false;
-  }
-  return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-}
-
-if (isMainModule()) {
+if (isMainModule(import.meta.url)) {
   attachProcessHandlers();
   startMcpStdioServer().catch((error) => {
     console.error("Fatal error in main():", error);
