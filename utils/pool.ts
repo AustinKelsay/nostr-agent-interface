@@ -1,5 +1,4 @@
-import { RelayPool } from "snstr";
-import type { PublishResponse } from "snstr";
+import { RelayPool, type PoolPublishOptions, type PublishReport } from "snstr";
 import { QUERY_TIMEOUT } from "./constants.js";
 import type { Kind } from "./constants.js";
 
@@ -21,14 +20,14 @@ export class CompatibleRelayPool {
     filter: NostrFilter,
     options?: { timeout: number },
   ): Promise<NostrEvent[]> {
-    return this.relayPool.querySync(relays, filter, options);
+    return this.relayPool.fetchMany(relays, [filter], { ...options, limit: filter.limit });
   }
 
   publish(
     relays: string[],
     event: NostrEvent,
-    options?: { timeout?: number; waitForAck?: boolean },
-  ): Promise<PublishResponse>[] {
+    options?: PoolPublishOptions,
+  ): Promise<PublishReport> {
     return this.relayPool.publish(relays, event, options);
   }
 
@@ -55,10 +54,6 @@ export class CompatibleRelayPool {
     return this.defaultQueryTimeoutMs;
   }
 
-  /**
-   * Compatibility method to match existing codebase API
-   * Maps to snstr's querySync method
-   */
   async get(
     relays: string[],
     filter: NostrFilter,
@@ -77,10 +72,6 @@ export class CompatibleRelayPool {
     }
   }
 
-  /**
-   * Compatibility method to match existing codebase API  
-   * Maps to snstr's querySync method for multiple events
-   */
   async getMany(
     relays: string[],
     filter: NostrFilter,

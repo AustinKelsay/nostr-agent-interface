@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Upgraded `snstr` from 0.3.2 to 1.0.0. Relay queries now use `fetchMany`, and note and profile publishing count accepted relays from the publish report. Node.js users need version 22 or newer.
+
 ## [3.1.0] - 2026-04-04
 
 ### Changed

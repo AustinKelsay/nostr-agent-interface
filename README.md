@@ -118,6 +118,8 @@ nostr-agent-interface mcp
 
 ## Installation
 
+Use Node.js 22 or newer for the npm binaries and the build scripts. The source CLI and tests also run on Bun.
+
 ### npm
 
 ```bash

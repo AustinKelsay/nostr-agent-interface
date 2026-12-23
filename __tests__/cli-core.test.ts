@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import * as toolRuntime from "../app/cli/tool-runtime.js";
 
 type MockTool = {
   name: string;
@@ -77,9 +78,9 @@ const createCliToolRuntimeMock = mock(async () => {
   };
 });
 
-mock.module("../app/cli/tool-runtime.js", () => ({
-  createCliToolRuntime: createCliToolRuntimeMock,
-}));
+spyOn(toolRuntime, "createCliToolRuntime").mockImplementation(
+  createCliToolRuntimeMock as unknown as typeof toolRuntime.createCliToolRuntime,
+);
 
 import { runCli } from "../app/cli.js";
 

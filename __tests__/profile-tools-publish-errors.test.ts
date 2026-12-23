@@ -15,7 +15,7 @@ async function loadProfileToolsWithMock(): Promise<{
 }> {
   const mockPool: MockPool = {
     close: mock(async () => {}),
-    publish: mock(() => [] as { success: boolean }[]),
+    publish: mock(async (relays: string[]) => ({ accepted: relays })),
   };
   const getFreshPoolMock = mock(() => mockPool);
 
@@ -40,10 +40,6 @@ describe('profile-tools publish error paths', () => {
     mockPool.publish.mockClear();
     getFreshPoolMock.mockClear();
     getFreshPoolMock.mockImplementation(() => mockPool);
-    mockPool.publish.mockImplementation(() => [
-      Promise.resolve({ success: true }),
-      Promise.resolve({ success: true }),
-    ]);
   });
 
   afterEach(() => {
@@ -57,10 +53,7 @@ describe('profile-tools publish error paths', () => {
   });
 
   it('createProfile returns failure when no relay accepts the profile event', async () => {
-    mockPool.publish.mockReturnValue([
-      Promise.resolve({ success: false }),
-      Promise.reject(new Error('relay timeout')),
-    ]);
+    mockPool.publish.mockResolvedValue({ accepted: [] });
 
     const result = await tools.createProfile(
       VALID_PRIVATE_KEY,
@@ -90,11 +83,7 @@ describe('profile-tools publish error paths', () => {
   });
 
   it('createProfile returns success when at least one relay accepts publish', async () => {
-    mockPool.publish.mockReturnValue([
-      Promise.resolve({ success: true }),
-      Promise.resolve({ success: false }),
-      Promise.reject(new Error('relay down')),
-    ]);
+    mockPool.publish.mockResolvedValue({ accepted: ["wss://relay.one"] });
 
     const result = await tools.createProfile(
       VALID_PRIVATE_KEY,
@@ -126,10 +115,7 @@ describe('profile-tools publish error paths', () => {
   });
 
   it('postNote returns failure when no relay accepts the signed note', async () => {
-    mockPool.publish.mockReturnValue([
-      Promise.resolve({ success: false }),
-      Promise.reject(new Error('relay timeout')),
-    ]);
+    mockPool.publish.mockResolvedValue({ accepted: [] });
 
     const result = await tools.postNote(
       VALID_PRIVATE_KEY,
@@ -161,10 +147,7 @@ describe('profile-tools publish error paths', () => {
   });
 
   it('postNote returns success when one relay accepts publish', async () => {
-    mockPool.publish.mockReturnValue([
-      Promise.resolve({ success: false }),
-      Promise.resolve({ success: true }),
-    ]);
+    mockPool.publish.mockResolvedValue({ accepted: ["wss://relay.two"] });
 
     const result = await tools.postNote(
       VALID_PRIVATE_KEY,

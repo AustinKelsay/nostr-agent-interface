@@ -17,10 +17,7 @@ async function loadNoteToolsWithMock(): Promise<{
 }> {
   const mockPool: MockPool = {
     close: mock(async () => {}),
-    publish: mock(() => [
-      Promise.resolve({ success: true }),
-      Promise.resolve({ success: true }),
-    ]),
+    publish: mock(async (relays: string[]) => ({ accepted: relays })),
   };
 
   const getFreshPoolMock = mock(() => mockPool);

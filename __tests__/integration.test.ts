@@ -1,4 +1,6 @@
 import { describe, it, test, expect, beforeAll, afterAll } from 'bun:test';
+import { postNote } from '../profile/profile-tools.js';
+import { getFreshPool } from '../utils/pool.js';
 import { NostrRelay } from '../utils/ephemeral-relay.js';
 import { schnorr } from '@noble/curves/secp256k1';
 import { randomBytes } from 'node:crypto';
@@ -114,6 +116,24 @@ describeNetwork('Nostr Integration Tests', () => {
     expect(retrievedNote?.content).toBe(noteContent);
   });
   
+  test('publishes a signed note and reads it back through the relay pool', async () => {
+    const relays = [relay.url];
+    const content = 'Relay pool round trip';
+    const published = await postNote(privateKey, content, [], relays);
+    expect(published.success).toBe(true);
+    expect(published.message).toBe('Note published to 1/1 relays');
+    expect(published.noteId).toBeDefined();
+
+    const pool = getFreshPool(relays);
+    try {
+      const events = await pool.querySync(relays, { ids: [published.noteId!] });
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ id: published.noteId, pubkey: publicKey, content });
+    } finally {
+      await pool.close();
+    }
+  });
+
   test('should publish and retrieve a zap receipt', async () => {
     // Create a mock recipient public key
     const recipientKey = generatePrivateKey();

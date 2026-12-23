@@ -410,13 +410,10 @@ describeNetwork("index.ts MCP entrypoint coverage", () => {
   test("covers wrapper-level catch formatting when relay list formatting throws", async () => {
     const server = createNostrMcpServer() as unknown as FakeMcpServer;
     const validPubkey = DUMMY_HEX_PUBKEY;
-    const weirdRelays = {
-      forEach: (_fn: (value: string) => void) => {},
-      join: () => {
-        throw new Error("join-boom");
-      },
-      length: 0,
-    } as any;
+    const weirdRelays: string[] = [];
+    weirdRelays.join = () => {
+      throw new Error("join-boom");
+    };
 
     const cases: Array<{ toolName: string; expectedText: string }> = [
       { toolName: "getProfile", expectedText: "Error fetching profile" },
@@ -1100,7 +1097,7 @@ describeNetwork("index.ts MCP entrypoint coverage", () => {
       return null;
     };
     poolProto.close = async () => {};
-    poolProto.publish = (relays: string[]) => relays.map(() => Promise.resolve({ success: true }));
+    poolProto.publish = async (relays: string[]) => ({ accepted: relays });
 
     (globalThis as any).fetch = async (url: string) => {
       if (url.includes("/.well-known/lnurlp/alice")) {
