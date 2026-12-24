@@ -401,8 +401,9 @@
           <small>01 / Discover</small>
           <h2>Start with the input contract</h2>
           <p>
-            From the repository root, install dependencies and build once. Find
-            convertNip19 in the tool index. Its schema requires input and
+            Run these commands from the repository root. The build can rewrite
+            the catalog and still succeed. Review any changes shown by git diff.
+            Find convertNip19 in the tool index. Its schema requires input and
             targetType. Use --target-type in CLI flags and targetType in JSON.
           </p>
           <p>
@@ -414,6 +415,7 @@
           <pre class="snippet">
 npm ci
 npm run build
+git diff HEAD -- artifacts/tools.json
 node build/app/index.js cli list-tools --json</pre>
           <div class="catalog">
             <label for="find">Tool index · 48 tools</label

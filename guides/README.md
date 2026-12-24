@@ -15,22 +15,18 @@ Recorded CLI output for 63 zeroes followed by 1. No key entry, relay connection 
 - **Back to hex** — 0000000000000000000000000000000000000000000000000000000000000001 · Flags and JSON return the same bytes.
 - **Invalid input** — Conversion failed · Input is not a valid NIP-19 entity or hex string
 
-Use Node 24 or newer and the locked npm dependencies. The build regenerates the tool catalog. An unexpected tracked change stops the run for review.
-
-```sh
-npm ci
-npm run build
-```
-
 ## 1. Start with the input contract
 
-From the repository root, install dependencies and build once. Find convertNip19 in the tool index. Its schema requires input and targetType. Use --target-type in CLI flags and targetType in JSON.
+Use Node 24 or newer. Run the commands below from the repository root. The build can succeed while rewriting `artifacts/tools.json`. Review any changes shown by `git diff` before relying on the catalog.
+
+Find convertNip19 in the tool index. Its schema requires input and targetType. Use --target-type in CLI flags and targetType in JSON.
 
 Use the checked-in catalog to see optional fields and allowed target values. Only use the synthetic public example here.
 
 ```sh
 npm ci
 npm run build
+git diff HEAD -- artifacts/tools.json
 node build/app/index.js cli list-tools --json
 ```
 

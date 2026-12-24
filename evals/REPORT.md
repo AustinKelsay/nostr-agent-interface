@@ -8,11 +8,10 @@
 
 ## Reproduce a run
 
-Start in a clean checkout at the commit in the scorecard. Use Node 24 or newer. Use Node 24 or newer and the locked npm dependencies. The build regenerates the tool catalog. An unexpected tracked change stops the run for review.
+Start in a clean checkout at the commit in the scorecard. Use Node 24 or newer and the locked npm dependencies. The eval runner runs the build and checks for a clean tree again afterward. If the build rewrites `artifacts/tools.json`, the runner stops before measurement. Review the change with `git diff HEAD -- artifacts/tools.json`.
 
 ```sh
 npm ci
-npm run build
 node evals/verify.mjs validate
 node evals/verify.mjs run
 ```
