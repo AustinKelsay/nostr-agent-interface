@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nostr Agent Interface · One tool, two ways to call it.</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: #f7f7f2;
+        color: #182524;
+        font:
+          17px/1.58 system-ui,
+          sans-serif;
+        --night: #271f40;
+        --ink: #65419a;
+        --lime: #d7baff;
+      }
+      main,
+      header,
+      footer {
+        width: min(1176px, 90%);
+        margin: auto;
+      }
+      header,
+      footer,
+      nav,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        padding: 26px 0;
+      }
+      header {
+        font-weight: 650;
+        font-size: 16px;
+      }
+      .brand {
+        gap: 12px;
+        font-weight: 750;
+      }
+      .brand svg {
+        color: var(--ink);
+        flex-shrink: 0;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 5px;
+      }
+      a:hover {
+        color: var(--ink);
+      }
+      nav a {
+        text-decoration: none;
+        font-size: 15px;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #548efa;
+        outline-offset: 4px;
+      }
+      .hero {
+        color: white;
+        background: var(--night);
+        padding: clamp(26px, 4vw, 58px);
+        display: grid;
+        grid-template-columns: 1fr 1.03fr;
+        align-items: center;
+        gap: 6%;
+        border-radius: 24px;
+      }
+      .hero > *,
+      article > * {
+        min-width: 0;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      pre {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.06;
+        text-wrap: balance;
+        letter-spacing: -0.045em;
+      }
+      h1 {
+        font-size: clamp(44px, 5vw, 74px);
+        margin: 20px 0;
+      }
+      h2 {
+        font-size: clamp(32px, 3vw, 48px);
+        margin: 12px 0 20px;
+      }
+      h3 {
+        font-size: 24px;
+        letter-spacing: -0.022em;
+      }
+      .intro {
+        color: #eef0ed;
+        max-width: 44ch;
+        font-size: 18px;
+      }
+      small,
+      label {
+        font:
+          650 13px/1.5 ui-monospace,
+          monospace;
+        color: var(--ink);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .hero small {
+        color: var(--lime);
+      }
+      .demo {
+        padding: 26px;
+        background: #0003;
+        border: 1px solid #ffffff40;
+        border-radius: 16px;
+      }
+      .options {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin: 20px 0;
+      }
+      button {
+        font-size: 14px;
+        border: 1px solid #ffffff65;
+        background: none;
+        color: white;
+        padding: 9px 13px;
+        border-radius: 8px;
+        transition: background 0.18s;
+      }
+      button[aria-pressed="true"] {
+        background: var(--lime);
+        color: #151c26;
+        border-color: transparent;
+      }
+      button:hover {
+        border-color: white;
+      }
+      .panel {
+        animation: enter 0.24s ease-out;
+        min-height: 140px;
+      }
+      strong {
+        font-size: 21px;
+        color: var(--lime);
+        line-height: 1.3;
+        display: block;
+        overflow-wrap: anywhere;
+      }
+      .panel pre {
+        margin-top: 14px;
+      }
+      .note {
+        color: #d6dce1;
+        font-size: 14px;
+        margin-top: 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font:
+          14px/1.65 ui-monospace,
+          monospace;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 0.86fr 1.14fr;
+        gap: 7%;
+        align-items: center;
+        padding: 64px 3%;
+        border-bottom: 1px solid #c8cdc5;
+        scroll-margin-top: 20px;
+      }
+      article p + p {
+        margin-top: 16px;
+        color: #465653;
+      }
+      figure {
+        margin: 0;
+      }
+      figure img {
+        width: 100%;
+        display: block;
+        border-radius: 12px;
+      }
+      figcaption {
+        margin-top: 10px;
+        font-size: 14px;
+        color: #485351;
+      }
+      .snippet {
+        display: block;
+        padding: 21px;
+        background: var(--night);
+        color: var(--lime);
+        border-radius: 12px;
+      }
+      .flow + .snippet {
+        margin-top: 16px;
+      }
+      .flow,
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .flow li {
+        display: grid;
+        grid-template-columns: 32px minmax(110px, 1fr) 1.5fr;
+        align-items: baseline;
+        padding: 18px 0;
+        border-top: 1px solid #c8cdc5;
+        gap: 8px;
+      }
+      .flow span,
+      ul li {
+        overflow-wrap: anywhere;
+      }
+      .catalog {
+        margin-top: 20px;
+      }
+      input {
+        display: block;
+        width: 100%;
+        border: 1px solid #9da8a4;
+        border-radius: 8px;
+        padding: 10px;
+      }
+      ul {
+        max-height: 280px;
+        overflow: auto;
+      }
+      ul li {
+        padding: 9px 0;
+        border-bottom: 1px solid #c8cdc5;
+      }
+      footer {
+        font-size: 15px;
+        flex-wrap: wrap;
+      }
+      @keyframes enter {
+        from {
+          transform: translateY(6px);
+          opacity: 0.55;
+        }
+      }
+      @media (max-width: 850px) {
+        header {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        nav {
+          gap: 14px;
+          flex-wrap: wrap;
+        }
+        .hero,
+        article {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+        .hero {
+          padding: 26px 20px;
+        }
+        .demo {
+          padding: 18px;
+        }
+        article {
+          padding: 40px 0;
+        }
+        .flow li {
+          grid-template-columns: 28px 1fr;
+        }
+        .flow span {
+          grid-column: 2;
+        }
+        .panel {
+          min-height: 0;
+        }
+        nav a {
+          font-size: 14px;
+        }
+        h1 {
+          font-size: 42px;
+        }
+        .intro {
+          font-size: 16px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto !important;
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body id="top">
+    <header>
+      <div class="brand">
+        <svg
+          width="30"
+          height="30"
+          viewBox="0 0 32 32"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M8 2L2 15L8 28M22 2L28 15L22 28M18 3L12 27"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          /></svg
+        >Nostr Agent Interface
+      </div>
+      <nav aria-label="Walkthrough">
+        <a href="#discover">01 &nbsp;Discover</a
+        ><a href="#convert">02 &nbsp;Convert</a
+        ><a href="#inspect">03 &nbsp;Check results</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <small>Local CLI &nbsp; / &nbsp; Field guide</small>
+          <h1>One tool, two ways to call it.</h1>
+          <p class="intro">
+            Find a tool, convert a public identifier and check the response
+            before using it in an automation. This example stays on your
+            machine.
+          </p>
+        </div>
+        <div class="demo">
+          <h3>Explore a public example</h3>
+          <div class="options">
+            <button type="button" aria-pressed="true">Public key</button
+            ><button type="button" aria-pressed="false">Event ID</button
+            ><button type="button" aria-pressed="false">Back to hex</button
+            ><button type="button" aria-pressed="false">Invalid input</button>
+          </div>
+          <div aria-live="polite">
+            <div class="panel">
+              <strong
+                >npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqshp52w2</strong
+              >
+              <pre>Target  /  npub</pre>
+            </div>
+            <div class="panel" hidden>
+              <strong
+                >note1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsxthhhz</strong
+              >
+              <pre>Target  /  note</pre>
+            </div>
+            <div class="panel" hidden>
+              <strong
+                >0000000000000000000000000000000000000000000000000000000000000001</strong
+              >
+              <pre>Flags and JSON return the same bytes.</pre>
+            </div>
+            <div class="panel" hidden>
+              <strong>Conversion failed</strong>
+              <pre>Input is not a valid NIP-19 entity or hex string</pre>
+            </div>
+          </div>
+          <p class="note">
+            Recorded CLI output for 63 zeroes followed by 1. No key entry, relay
+            connection or signing.
+          </p>
+        </div>
+      </section>
+      <article id="discover">
+        <div>
+          <small>01 / Discover</small>
+          <h2>Start with the input contract</h2>
+          <p>
+            From the repository root, install dependencies and build once. Find
+            convertNip19 in the tool index. Its schema requires input and
+            targetType. Use --target-type in CLI flags and targetType in JSON.
+          </p>
+          <p>
+            Use the checked-in catalog to see optional fields and allowed target
+            values. Only use the synthetic public example here.
+          </p>
+        </div>
+        <div>
+          <pre class="snippet">
+npm ci
+npm run build
+node build/app/index.js cli list-tools --json</pre>
+          <div class="catalog">
+            <label for="find">Tool index · 48 tools</label
+            ><input
+              id="find"
+              type="search"
+              value="convertNip19"
+              autocomplete="off"
+              placeholder="Search by tool name"
+            />
+            <p id="matches" role="status"></p>
+            <ul>
+              <li><b>analyzeNip19</b><br />Required · input</li>
+              <li><b>convertNip19</b><br />Required · input, targetType</li>
+              <li><b>createKeypair</b><br />Required · none</li>
+              <li><b>createNostrEvent</b><br />Required · kind</li>
+              <li><b>createNote</b><br />Required · privateKey, content</li>
+              <li><b>createProfile</b><br />Required · privateKey</li>
+              <li>
+                <b>decryptDmNip44</b><br />Required · privateKey, giftWrapEvent
+              </li>
+              <li>
+                <b>decryptNip04</b><br />Required · privateKey, senderPubkey,
+                ciphertext
+              </li>
+              <li>
+                <b>decryptNip44</b><br />Required · privateKey, senderPubkey,
+                ciphertext
+              </li>
+              <li><b>deleteBlob</b><br />Required · privateKey, sha256</li>
+              <li><b>deleteEvent</b><br />Required · privateKey, targets</li>
+              <li><b>downloadBlob</b><br />Required · sha256</li>
+              <li>
+                <b>encryptNip04</b><br />Required · privateKey, recipientPubkey,
+                plaintext
+              </li>
+              <li>
+                <b>encryptNip44</b><br />Required · privateKey, recipientPubkey,
+                plaintext
+              </li>
+              <li><b>follow</b><br />Required · privateKey, targetPubkey</li>
+              <li><b>getAllZaps</b><br />Required · pubkey</li>
+              <li><b>getBlossomServers</b><br />Required · none</li>
+              <li><b>getBlossomUrl</b><br />Required · sha256</li>
+              <li><b>getContactList</b><br />Required · pubkey</li>
+              <li>
+                <b>getDmConversationNip04</b><br />Required · privateKey,
+                peerPubkey
+              </li>
+              <li><b>getDmInboxNip44</b><br />Required · privateKey</li>
+              <li><b>getFollowing</b><br />Required · pubkey</li>
+              <li><b>getKind1Notes</b><br />Required · pubkey</li>
+              <li><b>getLongFormNotes</b><br />Required · pubkey</li>
+              <li><b>getProfile</b><br />Required · pubkey</li>
+              <li><b>getReceivedZaps</b><br />Required · pubkey</li>
+              <li><b>getRelayList</b><br />Required · pubkey</li>
+              <li><b>getSentZaps</b><br />Required · pubkey</li>
+              <li><b>listBlobs</b><br />Required · none</li>
+              <li><b>mirrorBlob</b><br />Required · privateKey, sourceUrl</li>
+              <li><b>postAnonymousNote</b><br />Required · content</li>
+              <li><b>postNote</b><br />Required · privateKey, content</li>
+              <li><b>publishNostrEvent</b><br />Required · signedEvent</li>
+              <li><b>publishNote</b><br />Required · signedNote</li>
+              <li><b>queryEvents</b><br />Required · none</li>
+              <li><b>reactToEvent</b><br />Required · privateKey, target</li>
+              <li>
+                <b>replyToEvent</b><br />Required · privateKey, target, content
+              </li>
+              <li><b>repostEvent</b><br />Required · privateKey, target</li>
+              <li>
+                <b>sendAnonymousZap</b><br />Required · target, amountSats
+              </li>
+              <li>
+                <b>sendDmNip04</b><br />Required · privateKey, recipientPubkey,
+                content
+              </li>
+              <li>
+                <b>sendDmNip44</b><br />Required · privateKey, recipientPubkey,
+                content
+              </li>
+              <li>
+                <b>setBlossomServers</b><br />Required · privateKey, servers
+              </li>
+              <li><b>setRelayList</b><br />Required · privateKey, relayList</li>
+              <li><b>signNostrEvent</b><br />Required · privateKey, event</li>
+              <li><b>signNote</b><br />Required · privateKey, noteEvent</li>
+              <li><b>unfollow</b><br />Required · privateKey, targetPubkey</li>
+              <li><b>updateProfile</b><br />Required · privateKey</li>
+              <li><b>uploadBlob</b><br />Required · privateKey</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+      <article id="convert">
+        <div>
+          <small>02 / Convert</small>
+          <h2>Choose the identifier type</h2>
+          <p>
+            Use npub for a public key and note for an event ID. The same sample
+            bytes produce two different identifiers. Switch between the results
+            above and compare their prefixes.
+          </p>
+          <p>
+            To reverse the example, pass the npub and choose hex. The two
+            commands below should return the same 64 characters.
+          </p>
+        </div>
+        <div>
+          <pre class="snippet">
+node build/app/index.js cli convertNip19 --input 0000000000000000000000000000000000000000000000000000000000000001 --target-type npub --json
+
+node build/app/index.js cli convertNip19 --input npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqshp52w2 --target-type hex --json
+
+node build/app/index.js cli call convertNip19 '{"input":"npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqshp52w2","targetType":"hex"}' --json</pre>
+        </div>
+      </article>
+      <article id="inspect">
+        <div>
+          <small>03 / Check results</small>
+          <h2>Read the result inside the envelope</h2>
+          <p>
+            Try the invalid example. The CLI returned a content item containing
+            Conversion failed. The outer response alone can look successful.
+          </p>
+          <p>
+            Before passing the output to the next step, inspect content[0].text
+            for the expected Result line and verify the value. Stop the workflow
+            on a diagnostic.
+          </p>
+        </div>
+        <div>
+          <pre class="snippet">
+node build/app/index.js cli convertNip19 --input not-a-nostr-id --target-type hex --json</pre>
+        </div>
+      </article>
+    </main>
+    <footer>
+      <a href="README.md">Text guide</a
+      ><a href="../evals/REPORT.md">Reproduce the examples</a
+      ><a href="#top">Back to top ↑</a>
+    </footer>
+    <script>
+      const buttons = document.querySelectorAll("button");
+      const panels = document.querySelectorAll(".panel");
+      buttons.forEach((button, index) =>
+        button.addEventListener("click", () => {
+          buttons.forEach((item, i) => {
+            item.setAttribute("aria-pressed", String(i === index));
+            panels[i].hidden = i !== index;
+          });
+        }),
+      );
+      const field = document.querySelector("#find");
+      function filterTools() {
+        const term = field.value.trim().toLowerCase();
+        const tools = document.querySelectorAll(".catalog li");
+        let count = 0;
+        for (const tool of tools) {
+          tool.hidden = !tool
+            .querySelector("b")
+            .textContent.toLowerCase()
+            .includes(term);
+          if (!tool.hidden) count++;
+        }
+        document.querySelector("#matches").textContent = count
+          ? count + " of " + tools.length + " tools"
+          : "No matching tools. Clear the search to see all tools.";
+      }
+      field.addEventListener("input", filterTools);
+      filterTools();
+    </script>
+  </body>
+</html>
