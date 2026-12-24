@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "project": "nostr-agent-interface",
-  "commit": "d02b9e889b14eb2ae21b9dbadff9bca65112786c",
-  "evaluatedAt": "2026-12-24T21:42:47.046Z",
+  "commit": "3135971dc3b178749e3d99510228c2f2a182ab18",
+  "evaluatedAt": "2026-12-24T21:52:44.522Z",
   "status": "pass",
   "summary": "Local CLI discovery, NIP-19 reference conversions and JSON dispatch. No relay or wallet.",
   "environment": "darwin/arm64 v26.15.1 guide-v1",
@@ -13,19 +13,19 @@
   "metrics": [
     [
       "catalog_ms",
-      127
+      170
     ],
     [
       "encode_ms",
-      221
+      469
     ],
     [
       "dispatch_ms",
-      219
+      241
     ],
     [
       "invalid_ms",
-      110
+      128
     ]
   ],
   "reportPath": "evals/REPORT.md"
