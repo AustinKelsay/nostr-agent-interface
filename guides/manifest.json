@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "project": "nostr-agent-interface",
+  "formats": [
+    "html",
+    "md"
+  ],
+  "entry": "guides/index.html",
+  "guideCount": 3,
+  "qaPassed": true,
+  "summary": "Find a tool, convert a public identifier and check the response before using it in an automation. This example stays on your machine.",
+  "commit": "3135971dc3b178749e3d99510228c2f2a182ab18",
+  "builtAt": "2026-12-24T21:52:44.707Z"
+}

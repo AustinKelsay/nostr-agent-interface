@@ -20,3 +20,5 @@ yarn-debug.log*
 yarn-error.log*
 logs
 *.log
+# Disposable evaluation traces and checkpoints
+/evals/results/
