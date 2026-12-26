@@ -1,66 +1,303 @@
-# Nostr Agent Interface · One tool, two ways to call it.
+# Nostr Agent Interface · End-to-end Nostr workflows for agents.
 
-[Open the visual guide](index.html) · [Run the evals](../evals/REPORT.md)
+Discover 48 tools, generate keys safely, publish signed events to a local NIP-01 relay, encrypt with NIP-44, and run across CLI flags, JSON stdin, and MCP stdio.
 
-Find a tool, convert a public identifier and check the response before using it in an automation. This example stays on your machine.
+[Visual guide](index.html) · [48-tool index](start.html) · [Print layout](print.html) · [Production notes](video/production.md) · [Eval report](../evals/report.md)
 
-The offline index lists the [tool catalog](../artifacts/tools.json) and its required inputs. The public example is the synthetic 32-byte value ending in `01` from [the cases](../evals/env/cases.mjs).
+Run npm ci and npm run build from the repository root. Every command below runs locally against the built CLI, an ephemeral 127.0.0.1 NIP-01 relay, and the MCP stdio server. Never print or commit raw nsec private keys.
 
-## Explore a public example
+01. [Discover the 48-tool catalog](discover.html)
+02. [Generate keys & convert NIP-19 safely](keys.html)
+03. [Publish a signed profile & note](publish.html)
+04. [Query events & profiles back](query.html)
+05. [Encrypt with NIP-44 & catch silent failures](encrypt.html)
+06. [Call tools via flags, stdin & MCP](transports.html)
 
-Recorded CLI output for 63 zeroes followed by 1. No key entry, relay connection or signing.
+## 01 · Discover the 48-tool catalog
 
-- **Public key** — npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqshp52w2 · Target  /  npub
-- **Event ID** — note1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsxthhhz · Target  /  note
-- **Back to hex** — 0000000000000000000000000000000000000000000000000000000000000001 · Flags and JSON return the same bytes.
-- **Invalid input** — Conversion failed · Input is not a valid NIP-19 entity or hex string
+Inspect all 48 tools and their JSON Schemas locally before sending a single event or relay query.
 
-## 1. Start with the input contract
+### 1. Map the 48-tool surface
 
-Use Node 24 or newer. Run the commands below from the repository root. The build can succeed while rewriting `artifacts/tools.json`. Review any changes shown by `git diff` before relying on the catalog.
+Nostr Agent Interface registers 48 tools across keys, profiles, notes, relays, NIP-44 encryption, and Blossom blobs. CLI, HTTP API, and MCP stdio all read the exact same tool registry.
 
-Find convertNip19 in the tool index. Its schema requires input and targetType. Use --target-type in CLI flags and targetType in JSON.
+![Six Nostr domains share one unified schema contract.](assets/diag-discover.png)
 
-Use the checked-in catalog to see optional fields and allowed target values. Only use the synthetic public example here.
+### 2. List every tool as JSON
+
+Execute list-tools from the repository root. Confirm all 48 tools load cleanly with unique names, descriptions, and inputSchema definitions before wiring an automation.
 
 ```sh
-npm ci
-npm run build
-git diff HEAD -- artifacts/tools.json
 node build/app/index.js cli list-tools --json
 ```
 
-## 2. Choose the identifier type
+Captured output · CLI discovery · 48 tools
 
-Use npub for a public key and note for an event ID. The same sample bytes produce two different identifiers. Switch between the results above and compare their prefixes.
-
-To reverse the example, pass the npub and choose hex. The two commands below should return the same 64 characters.
-
-```sh
-node build/app/index.js cli convertNip19 --input 0000000000000000000000000000000000000000000000000000000000000001 --target-type npub --json
-
-node build/app/index.js cli convertNip19 --input npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqshp52w2 --target-type hex --json
-
-node build/app/index.js cli call convertNip19 '{"input":"npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqshp52w2","targetType":"hex"}' --json
+```text
+48 tools returned in deterministic order
+toolCount: 48
+keys & NIP-19: createKeypair, convertNip19, analyzeNip19
+relay & notes: createProfile, postNote, queryEvents, getProfile
+crypto & DMs:  encryptNip44, decryptNip44, sendDmNip44
 ```
 
-## 3. Read the result inside the envelope
+### 3. Inspect required options
 
-Try the invalid example. The CLI returned a content item containing Conversion failed. The outer response alone can look successful.
+Every tool supports --help. Check required fields, array JSON syntax, and optional relay lists. Use --authors and --kinds to keep relay queries narrow.
 
-Before passing the output to the next step, inspect content[0].text for the expected Result line and verify the value. Stop the workflow on a diagnostic.
+```sh
+node build/app/index.js cli queryEvents --help
+```
+
+Captured output · Schema inspection · CLI help
+
+```text
+Inspect camelCase and kebab-case flags before calling
+--relays <json>
+--kinds <json>
+--authors <json>
+--ids <json>
+```
+
+**Where do you look up whether a tool expects camelCase JSON fields or kebab-case CLI flags?** list-tools and <tool> --help. list-tools returns the full JSON Schema for all 48 tools, and <tool> --help prints both --kebab-case and --camelCase options.
+
+## 02 · Generate keys & convert NIP-19 safely
+
+Create an ephemeral secp256k1 keypair, encode an nprofile with relay hints, and keep private keys out of terminal logs.
+
+### 1. Keep nsec inside the boundary
+
+A Nostr private key is a 32-byte secp256k1 scalar. Derive the x-only public key locally, store nsec in an environment variable or vault, and pass only public identifiers across boundaries.
+
+![Derive secp256k1 keys locally and redact secrets.](assets/diag-keys.png)
+
+### 2. Create an ephemeral keypair
+
+Call createKeypair with --format both --json. Capture the public hex and npub for agent identity, and scrub Private Key (hex) and Private Key (nsec) from any saved output.
+
+```sh
+node build/app/index.js cli createKeypair --format both --json
+```
+
+Captured output · createKeypair · nsec redacted
+
+```text
+secp256k1 keypair verified by independent oracle
+Public Key (hex):  e966baafc7fef4590f...8e017b9caf14
+Public Key (npub): npub1a9nt4t78lm69jrm...uu4u2q43kz0e
+Private Key (hex): [REDACTED — never log or commit]
+Private Key (nsec): [REDACTED — store in vault/env]
+```
+
+### 3. Encode an nprofile pointer
+
+Pass the public hex with targetType nprofile and a relays array. Independent bech32 TLV decoding confirms type 0 holds the 32-byte pubkey and type 1 carries the relay URL.
+
+```sh
+node build/app/index.js cli call convertNip19 '{"input":"e966baafc7fe...7b9caf14","targetType":"nprofile","relays":["ws://127.0.0.1:7777"]}' --json
+```
+
+Captured output · convertNip19 · TLV nprofile
+
+```text
+Encode pubkey + relay routing hint into one pointer
+Conversion successful!
+Target: nprofile (TLV type 0 = pubkey, type 1 = relay)
+Result: nprofile1qqswje464lrlaaz...8gmnwdeh4q4cur
+Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777
+```
+
+**Which identifier is safe to share publicly with relays and peers?** npub or nprofile. Share npub or nprofile only. Never log, commit, or paste nsec or raw private hex keys into transcripts or prompts.
+
+## 03 · Publish a signed profile & note
+
+Publish a real kind-0 profile and kind-1 note to a local NIP-01 relay and verify the BIP-340 Schnorr signatures.
+
+### 1. Trace the NIP-01 signing flow
+
+Each Nostr event computes id = sha256([0, pubkey, created_at, kind, tags, content]) and signs id with BIP-340 Schnorr before sending ["EVENT", event] to the relay.
+
+![Serialize, SHA-256 hash, Schnorr sign, and publish.](assets/diag-publish.png)
+
+### 2. Publish kind-0 metadata
+
+Invoke createProfile targeting your local relay URL. The relay stores the kind-0 JSON metadata event and returns ["OK", id, true, ""].
+
+```sh
+node build/app/index.js cli call createProfile '{"privateKey":"$NOSTR_PRIVKEY","name":"NAI Field Guide Bot","about":"End-to-end Nostr agent verified on a local NIP-01 relay","relays":["ws://127.0.0.1:7777"]}' --json
+```
+
+Captured output · createProfile · kind 0
+
+```text
+Profile published to 1/1 local relays
+Kind: 0 (NIP-01 profile metadata)
+Event ID: 54fb1fd347e38148349e...98bfa4be7b05
+Name: NAI Field Guide Bot
+Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid
+```
+
+### 3. Post a signed kind-1 note
+
+Call postNote with content, tags, and relays. Independent cryptographic verification confirms both the kind-0 profile and kind-1 note carry valid Schnorr signatures.
+
+```sh
+node build/app/index.js cli call postNote '{"privateKey":"$NOSTR_PRIVKEY","content":"Signed kind-1 note published and verified via local NIP-01 relay.","tags":[["t","nai-guide"]],"relays":["ws://127.0.0.1:7777"]}' --json
+```
+
+Captured output · postNote · kind 1
+
+```text
+Note published to 1/1 local relays
+Note ID: 80edd713cf91b2bf165b...c50dd5751a4e
+Author:  npub1a9nt4t78lm69jrm...4u2q43kz0e
+Content: "Signed kind-1 note published and verified via local NIP-01 relay."
+Relay ACK: ["OK", event_id, true, ""] · Schnorr valid
+```
+
+**What proves a relay actually received a valid signed event?** OK ACK plus SHA-256 ID and Schnorr signature verification. Verify the event received by the relay against its serialized SHA-256 ID and BIP-340 Schnorr signature rather than trusting status text alone.
+
+## 04 · Query events & profiles back
+
+Read the published profile and kind-1 notes back from the local relay using structured NIP-01 REQ filters.
+
+### 1. Follow the REQ and EOSE cycle
+
+Sending a narrow REQ filter avoids pulling unrelated relay traffic. The client collects matching events until EOSE and closes the subscription cleanly.
+
+![Relays stream matching EVENT frames, then EOSE.](assets/diag-query.png)
+
+### 2. Fetch the profile by npub
+
+Call getProfile with the agent's npub and local relay URL. Confirm Name and About match the published kind-0 payload byte for byte.
+
+```sh
+node build/app/index.js cli call getProfile '{"pubkey":"npub1a9nt4t78lm6...4u2q43kz0e","relays":["ws://127.0.0.1:7777"]}' --json
+```
+
+Captured output · getProfile · local relay read
+
+```text
+Profile metadata fetched back from local relay
+Name: NAI Field Guide Bot
+Display Name: NAI Field Guide Bot
+About: End-to-end Nostr agent verified on a local NIP-01 relay
+Source relay: ws://127.0.0.1:7777
+```
+
+### 3. Filter kind-1 notes
+
+Pass authors, kinds, and relays to queryEvents. Match the returned event IDs and content against the events stored by the local relay.
+
+```sh
+node build/app/index.js cli call queryEvents '{"authors":["e966baafc7fef4...7b9caf14"],"kinds":[1],"relays":["ws://127.0.0.1:7777"]}' --json
+```
+
+Captured output · queryEvents · kind 1 filter
+
+```text
+Found 2 signed kind-1 events for this author
+ID: 80edd713cf91b2bf165bab...c50dd5751a4e
+Content: Signed kind-1 note published and verified via local NIP-01 relay.
+Pipeline ID: c7043023dacdad7929...3cea5f165cf5
+Filter: authors=[1], kinds=[1] · EOSE received
+```
+
+**Which filter fields narrow a queryEvents call to one agent's text notes?** authors and kinds: [1]. Combining authors with kinds: [1] instructs the relay to return only kind-1 text notes from that specific public key before EOSE.
+
+## 05 · Encrypt with NIP-44 & catch silent failures
+
+Encrypt and decrypt payloads between two keypairs using NIP-44 v2, and guard against tool failures that return isError: false.
+
+### 1. Verify encryption & failure guards
+
+NIP-44 v2 encrypts with ChaCha20 and authenticates with HMAC-SHA256 using an ECDH shared secret. Downstream agents must also check tool text for failure diagnostics.
+
+![Combine NIP-44 MAC checks with response validation.](assets/diag-encrypt.png)
+
+### 2. Run a NIP-44 roundtrip
+
+Alice encrypts with encryptNip44 using Bob's npub. The 131-byte v2 base64 payload hides the plaintext, Bob decrypts the exact message, and a third key fails MAC verification.
+
+```sh
+node build/app/index.js cli call encryptNip44 '{"privateKey":"$ALICE_KEY","recipientPubkey":"npub1fwdgg0agh...cqvhweft","plaintext":"Agent handoff token: relay-sync-verified"}' --json
+```
+
+Captured output · encryptNip44 -> decryptNip44
+
+```text
+NIP-44 v2 ciphertext decrypts to exact plaintext
+Ciphertext (v2, 131B): AszIUHLEOAHOL/8j5aba2cDU...uIA5L17wehM=
+Decrypted by Bob: Agent handoff token: relay-sync-verified
+Plaintext in ciphertext: false · Wrong-key MAC: rejected
+```
+
+### 3. Catch a silent isError=false failure
+
+Malformed input returns isError: false alongside Conversion failed in content[0].text. Require an explicit Result: line and valid format before chaining the next tool.
 
 ```sh
 node build/app/index.js cli convertNip19 --input not-a-nostr-id --target-type hex --json
 ```
 
-## Check the guide
+Captured output · Silent failure guard · isError=false
 
-Open `guides/index.html` from disk. Run these checks with Node 24+ and the Ardia automation launcher on macOS. The pinned browser driver goes into the ignored results directory.
-
-```sh
-npm install --prefix evals/results/qa --ignore-scripts --no-save playwright-core@1.66.0
-CHROME_BIN="$HOME/.local/bin/ardia-automation" node guides/qa.mjs
+```text
+isError is false even though conversion failed
+isError: false
+content[0].text: Conversion failed: Input is not a valid NIP-19 entity or hex string
+Guard rule: reject if text lacks Result: or reports failure
 ```
 
-Review both screenshots in `evals/results/qa`. Repeat after changing the copy, examples or captures. Keep the visual and text editions in sync with the cases.
+**Can an agent rely on isError: false alone to confirm a tool succeeded?** No — inspect content[0].text and verify the payload. Several tools report diagnostics like Conversion failed inside content[0].text while keeping isError: false. Always validate the structured output.
+
+## 06 · Call tools via flags, stdin & MCP
+
+Invoke the exact same 48 tools through kebab-case CLI flags, piped JSON stdin, or the live MCP stdio JSON-RPC server.
+
+### 1. Compare all three transports
+
+Use --kebab-case flags in interactive shells, --stdin for piped scripts, and node build/app/index.js mcp for JSON-RPC 2.0 MCP clients.
+
+![CLI flags, JSON stdin, and MCP share one runtime.](assets/diag-transports.png)
+
+### 2. Match flags and piped stdin
+
+Compare --input / --target-type flags against a piped camelCase JSON object on --stdin. Both decode to the exact same 64-character hex public key.
+
+```sh
+printf '{"input":"npub1a9nt4t78l...2q43kz0e","targetType":"hex"}' | node build/app/index.js cli convertNip19 --stdin --json
+```
+
+Captured output · CLI flags & --stdin parity
+
+```text
+Named flags and piped JSON decode to the exact same bytes
+Flags (--input / --target-type): e966baafc7fef4590f...8e017b9caf14
+Stdin ({"input","targetType"}):  e966baafc7fef4590f...8e017b9caf14
+Exact 64-hex match: true
+```
+
+### 3. Verify live MCP stdio parity
+
+Boot node build/app/index.js mcp, run JSON-RPC 2.0 initialize and tools/list (48 tools), and call convertNip19 to verify byte-for-byte output parity with the CLI.
+
+```sh
+node build/app/index.js mcp  # JSON-RPC 2.0 over stdio
+```
+
+Captured output · MCP stdio · JSON-RPC 2.0
+
+```text
+MCP initialize, tools/list, and tools/call match CLI
+serverInfo: nostr (2024-11-05)
+tools/list count: 48 (matches CLI 48/48)
+tools/call convertNip19: e966baafc7fef4590f...8e017b9caf14
+CLI == MCP output parity: true
+```
+
+**What stays identical across CLI flags, JSON stdin, and MCP stdio?** Tool names, schemas, and decoded outputs. All three transports bind to the same 48-tool runtime, returning identical outputs for identical tool arguments.
+
+---
+
+[48-tool interactive index](start.html) · [Video production & rebuild notes](video/production.md) · [Hermetic eval report](../evals/report.md)

@@ -22,3 +22,10 @@ logs
 *.log
 # Disposable evaluation traces and checkpoints
 /evals/results/
+
+# Local guide dependencies and heavy rendered media/PDF outputs
+/guides/node_modules/
+/guides/video/out/
+/guides/video/*.mp4
+/guides/video/*.m4a
+/guides/*.pdf

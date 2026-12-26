@@ -1,0 +1,10 @@
+{
+  "name": "nostr-agent-interface-guides",
+  "private": true,
+  "type": "module",
+  "description": "Local build, diagram, video render, and Ardia browser/PDF QA tooling for Nostr Agent Interface guides",
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.73",
+    "playwright-core": "^1.52.0"
+  }
+}
