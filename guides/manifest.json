@@ -1,14 +1,17 @@
 {
   "schema": 1,
   "project": "nostr-agent-interface",
+  "commit": "af9e59c90f35c455ad8a3000c7f4dd4d143d91ef",
+  "builtAt": "2026-12-27T01:07:38.943Z",
+  "qaPassed": true,
   "formats": [
     "html",
-    "md"
+    "md",
+    "pdf",
+    "video"
   ],
+  "guideCount": 6,
   "entry": "guides/index.html",
-  "guideCount": 3,
-  "qaPassed": true,
-  "summary": "Find a tool, convert a public identifier and check the response before using it in an automation. This example stays on your machine.",
-  "commit": "3135971dc3b178749e3d99510228c2f2a182ab18",
-  "builtAt": "2026-12-24T21:52:44.707Z"
+  "video": "guides/video/out/nostr-agent-interface.mp4",
+  "summary": "Six-chapter end-to-end Nostr Agent Interface field guide covering 48-tool discovery, safe key/NIP-19 handling, signed profile and note publishing on a local NIP-01 relay, event queries, NIP-44 encryption with silent-failure guards, and CLI/stdin/MCP stdio transport parity."
 }

@@ -12,6 +12,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -22,6 +27,9 @@ jobs:
 
       - name: Build
         run: bun run build
+
+      - name: Validate eval suite and grader calibration
+        run: node evals/verify.mjs validate
 
       - name: Run core tests
         run: bun run test

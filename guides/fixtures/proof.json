@@ -1,0 +1,216 @@
+{
+  "meta": {
+    "toolCount": 48,
+    "relayExample": "ws://127.0.0.1:7777",
+    "pubHex": "5ab2abbdb97832dfab2f58f679d49137217fb0605b9cde497fc0709155201e7c",
+    "npub": "npub1t2e2h0de0qedl2e0trm8n4y3xushlvrqtwwdujtlcpcfz4fqre7qxdum29",
+    "nprofile": "nprofile1qqs94v4thkuhsvkl4vh43ane6jgnwgtlkps9h8x7f9luquy325spulqpzdmhxw309ucnydewxqhrqt338gmnwdehkeceat",
+    "bobNpub": "npub1khschxd7mvnr0hyctz29vck5uk6vzs7g9zfg3hqh4ytdgreggghsthsqsc",
+    "kind0Id": "2582692565f29a16bf32bf2b0df8f3a32d22377f05293d23fc0719a9c986a8ec",
+    "kind1Id": "65a756b9d7d969157ac847a1e99096df2f4faa338d891463822674a9a02d863b",
+    "nip44Bytes": 131,
+    "mcpServerName": "nostr",
+    "mcpProtocolVersion": "2024-11-05"
+  },
+  "diag-discover": {
+    "image": "diag-discover.png",
+    "tag": "Diagram · 48-tool catalog",
+    "top": "Six Nostr domains exposed behind one schema contract",
+    "lines": [
+      "48 tools registered across CLI, HTTP API, and MCP stdio",
+      "Every tool carries a JSON Schema validated before execution"
+    ],
+    "mark": 0
+  },
+  "list-tools": {
+    "command": "node build/app/index.js cli list-tools --json",
+    "tag": "CLI discovery · 48 tools",
+    "top": "48 tools returned in deterministic order",
+    "lines": [
+      "toolCount: 48",
+      "keys & NIP-19: createKeypair, convertNip19, analyzeNip19",
+      "relay & notes: createProfile, postNote, queryEvents, getProfile",
+      "crypto & DMs:  encryptNip44, decryptNip44, sendDmNip44"
+    ],
+    "mark": 0
+  },
+  "schema-help": {
+    "command": "node build/app/index.js cli queryEvents --help",
+    "tag": "Schema inspection · CLI help",
+    "top": "Inspect camelCase and kebab-case flags before calling",
+    "lines": [
+      "--relays <json>",
+      "--kinds <json>",
+      "--authors <json>",
+      "--ids <json>"
+    ],
+    "mark": 0
+  },
+  "diag-keys": {
+    "image": "diag-keys.png",
+    "tag": "Diagram · Key boundary",
+    "top": "Derive secp256k1 keys locally; keep nsec out of logs",
+    "lines": [
+      "Private scalar stays in environment/secret store only",
+      "Share npub or nprofile with peers and relays"
+    ],
+    "mark": 0
+  },
+  "keypair-safe": {
+    "command": "KP=$(node build/app/index.js cli createKeypair --format both) && export NOSTR_PRIVKEY=$(awk '/Private Key \\(hex\\):/{print $4}' <<<\"$KP\") NOSTR_PUBKEY=$(awk '/Public Key \\(hex\\):/{print $4}' <<<\"$KP\") NOSTR_NPUB=$(awk '/Public Key \\(npub\\):/{print $4}' <<<\"$KP\") && unset KP && echo \"NOSTR_NPUB=$NOSTR_NPUB\"",
+    "tag": "createKeypair · nsec redacted",
+    "top": "secp256k1 keypair verified by independent oracle",
+    "lines": [
+      "Public Key (hex):  5ab2abbdb97832dfab...709155201e7c",
+      "Public Key (npub): npub1t2e2h0de0qedl2e...fqre7qxdum29",
+      "Private Key (hex): [REDACTED — never log or commit]",
+      "Private Key (nsec): [REDACTED — store in vault/env]"
+    ],
+    "mark": 1
+  },
+  "nip19-nprofile": {
+    "command": "node build/app/index.js cli convertNip19 --input \"$NOSTR_PUBKEY\" --target-type nprofile --relays '[\"ws://127.0.0.1:7777\"]' --json",
+    "tag": "convertNip19 · TLV nprofile",
+    "top": "Encode pubkey + relay routing hint into one pointer",
+    "lines": [
+      "Conversion successful!",
+      "Target: nprofile (TLV type 0 = pubkey, type 1 = relay)",
+      "Result: nprofile1qqs94v4thkuhsvk...8gmnwdehkeceat",
+      "Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777"
+    ],
+    "mark": 2
+  },
+  "diag-publish": {
+    "image": "diag-publish.png",
+    "tag": "Diagram · NIP-01 publish flow",
+    "top": "Create, SHA-256 hash, BIP-340 Schnorr sign, and send",
+    "lines": [
+      "Local relay validates and returns OK for kind-0 and kind-1",
+      "Independent oracle verifies id hash + Schnorr signature"
+    ],
+    "mark": 1
+  },
+  "publish-profile": {
+    "command": "node build/app/index.js cli createProfile --private-key \"$NOSTR_PRIVKEY\" --name \"NAI Field Guide Bot\" --about \"End-to-end Nostr agent verified on a local NIP-01 relay\" --relays '[\"ws://127.0.0.1:7777\"]' --json",
+    "tag": "createProfile · kind 0",
+    "top": "Profile published to 1/1 local relays",
+    "lines": [
+      "Kind: 0 (NIP-01 profile metadata)",
+      "Event ID: 2582692565f29a16bf32...19a9c986a8ec",
+      "Name: NAI Field Guide Bot",
+      "Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid"
+    ],
+    "mark": 3
+  },
+  "publish-note": {
+    "command": "node build/app/index.js cli postNote --private-key \"$NOSTR_PRIVKEY\" --content \"Signed kind-1 note published and verified via local NIP-01 relay.\" --tags '[[\"t\",\"nai-guide\"]]' --relays '[\"ws://127.0.0.1:7777\"]' --json",
+    "tag": "postNote · kind 1",
+    "top": "Note published to 1/1 local relays",
+    "lines": [
+      "Note ID: 65a756b9d7d969157ac8...74a9a02d863b",
+      "Author:  npub1t2e2h0de0qedl2e...re7qxdum29",
+      "Content: \"Signed kind-1 note published and verified via local NIP-01 relay.\"",
+      "Relay ACK: [\"OK\", event_id, true, \"\"] · Schnorr valid"
+    ],
+    "mark": 3
+  },
+  "diag-query": {
+    "image": "diag-query.png",
+    "tag": "Diagram · Relay REQ/EOSE",
+    "top": "Filter stored events by author, kind, and limit",
+    "lines": [
+      "REQ sends narrow filter; relay streams matching EVENTs + EOSE",
+      "getProfile reads kind 0; queryEvents & getKind1Notes read notes"
+    ],
+    "mark": 0
+  },
+  "query-profile": {
+    "command": "node build/app/index.js cli getProfile --pubkey \"$NOSTR_NPUB\" --relays '[\"ws://127.0.0.1:7777\"]' --json",
+    "tag": "getProfile · local relay read",
+    "top": "Profile metadata fetched back from local relay",
+    "lines": [
+      "Name: NAI Field Guide Bot",
+      "Display Name: NAI Field Guide Bot",
+      "About: End-to-end Nostr agent verified on a local NIP-01 relay",
+      "Source relay: ws://127.0.0.1:7777"
+    ],
+    "mark": 0
+  },
+  "query-events": {
+    "command": "node build/app/index.js cli queryEvents --authors \"[\\\"$NOSTR_PUBKEY\\\"]\" --kinds '[1]' --relays '[\"ws://127.0.0.1:7777\"]' --json",
+    "tag": "queryEvents · kind 1 filter",
+    "top": "Found 1 signed kind-1 event for this author",
+    "lines": [
+      "ID: 65a756b9d7d969157ac847...74a9a02d863b",
+      "Content: Signed kind-1 note published and verified via local NIP-01 relay.",
+      "Kind: 1 · Author: 5ab2abbdb97832df...9155201e7c",
+      "getKind1Notes verified: 1 note · EOSE received"
+    ],
+    "mark": 1
+  },
+  "diag-encrypt": {
+    "image": "diag-encrypt.png",
+    "tag": "Diagram · NIP-44 & error guard",
+    "top": "Encrypt with ChaCha20+HMAC and inspect every envelope",
+    "lines": [
+      "NIP-44 v2 binds sender/recipient keys + MAC authentication",
+      "Never treat isError=false alone as success — parse payload"
+    ],
+    "mark": 1
+  },
+  "nip44-roundtrip": {
+    "command": "CT=$(node build/app/index.js cli encryptNip44 --private-key \"$ALICE_KEY\" --recipient-pubkey \"$BOB_NPUB\" --plaintext \"Agent handoff token: relay-sync-verified\") && printf '%s' \"$CT\" | grep -Eq '^[A-Za-z0-9+/=]{132,}$' && [ \"$(node build/app/index.js cli decryptNip44 --private-key \"$BOB_KEY\" --sender-pubkey \"$ALICE_NPUB\" --ciphertext \"$CT\")\" = \"Agent handoff token: relay-sync-verified\" ] && node build/app/index.js cli decryptNip44 --private-key \"$CAROL_KEY\" --sender-pubkey \"$ALICE_NPUB\" --ciphertext \"$CT\" | grep -qi \"failed\"",
+    "tag": "encryptNip44 -> decryptNip44",
+    "top": "NIP-44 v2 ciphertext decrypts to exact plaintext",
+    "lines": [
+      "Ciphertext (v2, 131B): AgM5Cx42V7zzl3QabKQHoqh8...EXf1v7VWsoU=",
+      "Decrypted by Bob: Agent handoff token: relay-sync-verified",
+      "Plaintext in ciphertext: false · Wrong-key MAC: rejected"
+    ],
+    "mark": 1
+  },
+  "silent-failure": {
+    "command": "node build/app/index.js cli convertNip19 --input not-a-nostr-id --target-type hex --json",
+    "tag": "Silent failure guard · isError=false",
+    "top": "isError is false even though conversion failed",
+    "lines": [
+      "isError: false",
+      "content[0].text: Conversion failed: Input is not a valid NIP-19 entity or hex string",
+      "Guard rule: reject if text lacks Result: or reports failure"
+    ],
+    "mark": 1
+  },
+  "diag-transports": {
+    "image": "diag-transports.png",
+    "tag": "Diagram · Transport parity",
+    "top": "One tool runtime serves CLI flags, JSON stdin, and MCP",
+    "lines": [
+      "CLI flags (--target-type), JSON stdin (targetType), MCP JSON-RPC",
+      "All three expose the same 48 tools and return identical outputs"
+    ],
+    "mark": 1
+  },
+  "transport-cli": {
+    "command": "printf '{\"input\":\"%s\",\"targetType\":\"hex\"}' \"$NOSTR_NPUB\" | node build/app/index.js cli convertNip19 --stdin --json",
+    "tag": "CLI flags & --stdin parity",
+    "top": "Named flags and piped JSON decode to the exact same bytes",
+    "lines": [
+      "Flags (--input / --target-type): 5ab2abbdb97832dfab...709155201e7c",
+      "Stdin ({\"input\",\"targetType\"}):  5ab2abbdb97832dfab...709155201e7c",
+      "Exact 64-hex match: true"
+    ],
+    "mark": 2
+  },
+  "transport-mcp": {
+    "command": "node build/app/index.js mcp  # JSON-RPC 2.0 over stdio",
+    "tag": "MCP stdio · JSON-RPC 2.0",
+    "top": "MCP initialize, tools/list, and tools/call match CLI",
+    "lines": [
+      "serverInfo: nostr (2024-11-05)",
+      "tools/list count: 48 (matches CLI 48/48)",
+      "tools/call convertNip19: 5ab2abbdb97832dfab...709155201e7c",
+      "CLI == MCP output parity: true"
+    ],
+    "mark": 3
+  }
+}

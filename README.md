@@ -6,7 +6,7 @@ Nostr Agent Interface extends the original **Nostr MCP Server**.
 
 Nostr MCP Server established the core JARC-style Nostr toolset (stable tool names + JSON input contracts). This project keeps that same core contract and exposes it through direct **CLI** and **HTTP API** runtimes as the default operational interfaces, with **MCP** remaining a separate compatibility mode.
 
-[Visual guide](guides/README.md) · [Local evals](evals/REPORT.md)
+[Visual guide](guides/README.md) · [Local evals](evals/report.md)
 
 ## Positioning
 

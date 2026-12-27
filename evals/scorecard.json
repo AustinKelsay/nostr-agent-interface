@@ -1,32 +1,56 @@
 {
   "schema": 1,
   "project": "nostr-agent-interface",
-  "commit": "3135971dc3b178749e3d99510228c2f2a182ab18",
-  "evaluatedAt": "2026-12-24T21:52:44.522Z",
+  "commit": "af9e59c90f35c455ad8a3000c7f4dd4d143d91ef",
+  "evaluatedAt": "2026-12-27T01:07:38.713Z",
   "status": "pass",
-  "summary": "Local CLI discovery, NIP-19 reference conversions and JSON dispatch. No relay or wallet.",
-  "environment": "darwin/arm64 v26.15.1 guide-v1",
+  "summary": "All 6 hermetic hard gates passed against an ephemeral local NIP-01 relay, independent secp256k1/bech32 oracle, NIP-44 crypto roundtrip, silent-failure checks, and live MCP stdio parity.",
+  "environment": "hermetic-local-nip01-relay-and-mcp-stdio (darwin/arm64 v26.15.1)",
   "gates": {
-    "passed": 4,
+    "passed": 6,
     "failed": 0
   },
   "metrics": [
     [
-      "catalog_ms",
-      170
+      "catalog_and_schemas_ms",
+      155
     ],
     [
-      "encode_ms",
-      469
+      "catalog_tool_count",
+      48
     ],
     [
-      "dispatch_ms",
-      241
+      "keys_and_nip19_oracle_ms",
+      954
     ],
     [
-      "invalid_ms",
-      128
+      "relay_publish_and_query_ms",
+      1421
+    ],
+    [
+      "relay_events_verified",
+      3
+    ],
+    [
+      "nip44_roundtrip_ms",
+      625
+    ],
+    [
+      "error_handling_and_silent_failures_ms",
+      868
+    ],
+    [
+      "mcp_stdio_and_cli_parity_ms",
+      308
+    ],
+    [
+      "tools_verified",
+      12
+    ],
+    [
+      "grader_calibration",
+      "32/32"
     ]
   ],
-  "reportPath": "evals/REPORT.md"
+  "reportPath": "evals/report.md"
 }
