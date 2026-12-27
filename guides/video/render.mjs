@@ -26,10 +26,36 @@ const temp = "evals/results/qa/";
 fs.mkdirSync(outDir, { recursive: true });
 fs.mkdirSync(temp, { recursive: true });
 
+const VIDEO_DURATION_SEC = 108;
 const scorePath = process.env.SCORE_PATH || "guides/video/score.m4a";
 if (!fs.existsSync(scorePath)) {
-  throw new Error(`Missing instrumental score at ${scorePath}`);
+  throw new Error(
+    `Missing instrumental score at ${scorePath}. Supply an audio track (>= ${VIDEO_DURATION_SEC}s) via SCORE_PATH=/path/to/score.m4a or place it at guides/video/score.m4a.`,
+  );
 }
+
+function validateScoreAudio(filePath) {
+  const probe = JSON.parse(
+    NodeChildProcess.execFileSync(
+      "ffprobe",
+      ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath],
+      { encoding: "utf8" },
+    ),
+  );
+  const audioStream = (probe.streams ?? []).find((s) => s.codec_type === "audio");
+  if (!audioStream) {
+    throw new Error(`Score file ${filePath} does not contain an audio stream.`);
+  }
+  const duration = Number(audioStream.duration ?? probe.format?.duration);
+  if (!Number.isFinite(duration) || duration < VIDEO_DURATION_SEC) {
+    throw new Error(
+      `Score at ${filePath} is too short (${Number.isFinite(duration) ? duration.toFixed(2) + "s" : "unknown"}); must be at least ${VIDEO_DURATION_SEC}s.`,
+    );
+  }
+  return { duration, codecName: audioStream.codec_name ?? "" };
+}
+
+const scoreMeta = validateScoreAudio(scorePath);
 
 for (const f of ["Sans", "Mono"]) {
   if (!GlobalFonts.registerFromPath("guides/assets/" + f + ".ttf", "Field" + f)) {
@@ -47,7 +73,21 @@ function extractAudioEnvelope(filePath, binsPerSec = 48) {
   const sampleRate = 2400;
   const raw = NodeChildProcess.execFileSync(
     "ffmpeg",
-    ["-v", "error", "-i", filePath, "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "-"],
+    [
+      "-v",
+      "error",
+      "-t",
+      String(VIDEO_DURATION_SEC),
+      "-i",
+      filePath,
+      "-ac",
+      "1",
+      "-ar",
+      String(sampleRate),
+      "-f",
+      "f32le",
+      "-",
+    ],
     { maxBuffer: 64 * 1024 * 1024 },
   );
   const floats = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
@@ -481,6 +521,24 @@ if (mode === "proof") {
         .join(""),
   );
 
+  const canStreamCopyAudio =
+    scoreMeta.codecName === "aac" && scoreMeta.duration <= VIDEO_DURATION_SEC + 0.04;
+  const audioArgs = canStreamCopyAudio
+    ? ["-c:a", "copy", "-t", String(VIDEO_DURATION_SEC), "-shortest"]
+    : [
+        "-c:a",
+        "aac",
+        "-ar",
+        "48000",
+        "-ac",
+        "2",
+        "-b:a",
+        "192k",
+        "-t",
+        String(VIDEO_DURATION_SEC),
+        "-shortest",
+      ];
+
   const proc = NodeChildProcess.spawn(
     "ffmpeg",
     [
@@ -525,8 +583,7 @@ if (mode === "proof") {
       "expr:gte(t,n_forced*6)",
       "-movflags",
       "+faststart",
-      "-c:a",
-      "copy",
+      ...audioArgs,
       movie,
     ],
     { stdio: ["pipe", "inherit", "inherit"] },

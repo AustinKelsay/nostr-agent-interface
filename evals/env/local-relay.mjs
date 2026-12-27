@@ -1,4 +1,5 @@
 import http from "node:http";
+import { pathToFileURL } from "node:url";
 import { WebSocketServer } from "ws";
 
 /**
@@ -44,7 +45,7 @@ function matchesAnyFilter(event, filters) {
   return filters.some((f) => matchesFilter(event, f));
 }
 
-export async function startLocalRelay() {
+export async function startLocalRelay({ port = 0, host = "127.0.0.1" } = {}) {
   const eventsById = new Map();
   const receivedEvents = [];
   const subscriptions = new Map(); // ws -> Map<subId, filters[]>
@@ -157,16 +158,16 @@ export async function startLocalRelay() {
 
   await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
+    server.listen(port, host, () => resolve());
   });
 
   const address = server.address();
-  const port = typeof address === "object" && address ? address.port : 0;
-  const url = `ws://127.0.0.1:${port}`;
+  const boundPort = typeof address === "object" && address ? address.port : 0;
+  const url = `ws://${host}:${boundPort}`;
 
   return {
     url,
-    port,
+    port: boundPort,
     get receivedEvents() {
       return receivedEvents.slice();
     },
@@ -185,4 +186,38 @@ export async function startLocalRelay() {
       await new Promise((resolve) => server.close(() => resolve()));
     },
   };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = process.argv.slice(2);
+  let port = 7777;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--port" && args[i + 1] !== undefined) {
+      port = Number(args[i + 1]);
+      i += 1;
+    } else if (args[i].startsWith("--port=")) {
+      port = Number(args[i].slice("--port=".length));
+    } else if (args[i] === "--help" || args[i] === "-h") {
+      console.log("Usage: node evals/env/local-relay.mjs [--port 7777]");
+      process.exit(0);
+    } else {
+      console.error(`Unknown argument: ${args[i]}`);
+      process.exit(1);
+    }
+  }
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    console.error(`Invalid --port value: ${port}`);
+    process.exit(1);
+  }
+  const relay = await startLocalRelay({ port, host: "127.0.0.1" });
+  console.log(`Local NIP-01 relay listening on ${relay.url} (press Ctrl+C to stop)`);
+  let closing = false;
+  const shutdown = async () => {
+    if (closing) return;
+    closing = true;
+    await relay.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }

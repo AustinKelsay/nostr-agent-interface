@@ -10,7 +10,7 @@ import {
   verifyNip44PayloadFormat,
   decodeBech32Entity,
 } from "../../evals/env/oracle.mjs";
-import { detectSilentFailure } from "../../evals/env/grader.mjs";
+import { detectSilentFailure, verifySignaledFailure } from "../../evals/env/grader.mjs";
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "nai-guide-fixture-"));
 const DISPLAY_RELAY = "ws://127.0.0.1:7777";
@@ -47,7 +47,8 @@ function execCli(args, { stdin = null, allowFailure = false, jsonOnly = true } =
 
 async function runCliJson(args, opts = {}) {
   const res = await execCli([...args, "--json"], opts);
-  return { ...res, json: JSON.parse(res.stdout) };
+  const trimmed = res.stdout.trim();
+  return { ...res, json: trimmed ? JSON.parse(trimmed) : null };
 }
 
 function parseKeypairText(text) {
@@ -69,7 +70,7 @@ function shortId(str, head = 14, tail = 10) {
   return `${str.slice(0, head)}...${str.slice(-tail)}`;
 }
 
-async function probeMcpStdio(targetNpub) {
+async function probeMcpStdio(targetNpub, timeoutMs = 15000) {
   const child = spawn(process.execPath, ["build/app/index.js", "mcp"], {
     cwd: process.cwd(),
     env: { HOME, PATH: process.env.PATH, TMPDIR: HOME, LANG: "en_US.UTF-8" },
@@ -77,7 +78,25 @@ async function probeMcpStdio(targetNpub) {
   });
   let nextId = 1;
   let buffer = "";
+  let closedError = null;
   const pending = new Map();
+
+  const rejectPending = (reason) => {
+    closedError = closedError ?? reason;
+    for (const [id, entry] of pending) {
+      pending.delete(id);
+      clearTimeout(entry.timer);
+      entry.reject(reason);
+    }
+  };
+
+  child.on("error", (err) => rejectPending(err));
+  child.on("close", (code, signal) =>
+    rejectPending(
+      new Error(`MCP child closed before responding (code ${code}, signal ${signal})`),
+    ),
+  );
+
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk) => {
     buffer += chunk;
@@ -89,9 +108,10 @@ async function probeMcpStdio(targetNpub) {
       try {
         const msg = JSON.parse(line);
         if (msg.id !== undefined && pending.has(msg.id)) {
-          const { resolve, reject } = pending.get(msg.id);
+          const { resolve, reject, timer } = pending.get(msg.id);
           pending.delete(msg.id);
-          if (msg.error) reject(new Error(msg.error.message));
+          clearTimeout(timer);
+          if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
       } catch {
@@ -101,9 +121,23 @@ async function probeMcpStdio(targetNpub) {
   });
   const req = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (closedError) {
+        reject(closedError);
+        return;
+      }
       const id = nextId++;
-      pending.set(id, { resolve, reject });
-      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`MCP request timed out after ${timeoutMs}ms: ${method}`));
+      }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+      } catch (err) {
+        pending.delete(id);
+        clearTimeout(timer);
+        reject(err);
+      }
     });
   try {
     const init = await req("initialize", {
@@ -119,9 +153,56 @@ async function probeMcpStdio(targetNpub) {
     });
     return { init, toolCount: list.tools.length, decodedHex: extractResultLine(call) };
   } finally {
-    child.stdin.end();
-    if (child.exitCode === null) child.kill("SIGTERM");
+    try {
+      child.stdin.end();
+    } catch {
+      // ignore
+    }
+    if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      await new Promise((resolve) => {
+        const t = setTimeout(() => {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // ignore
+          }
+          resolve();
+        }, 2000);
+        child.once("exit", () => {
+          clearTimeout(t);
+          resolve();
+        });
+      });
+    }
   }
+}
+
+function parseQueryEventsText(text) {
+  const foundMatch = text.match(/^Found\s+(\d+)\s+events\./m);
+  const foundCount = foundMatch ? Number(foundMatch[1]) : 0;
+  const events = [];
+  for (const block of text.split(/\n---\s*\n?/)) {
+    const id = block.match(/^ID:\s*([0-9a-f]{64})$/m)?.[1];
+    if (!id) continue;
+    const kind = Number(block.match(/^Kind:\s*(\d+)$/m)?.[1] ?? NaN);
+    const content = block.match(/^Content:\s*(.+)$/m)?.[1] ?? "";
+    events.push({ id, kind, content });
+  }
+  return { foundCount, events };
+}
+
+function parseKind1NotesText(text) {
+  const foundMatch = text.match(/^Found\s+(\d+)\s+notes\b/m);
+  const foundCount = foundMatch ? Number(foundMatch[1]) : 0;
+  const notes = [];
+  for (const block of text.split(/\n---\s*\n?/)) {
+    const id = block.match(/^ID:\s*([0-9a-f]{64})$/m)?.[1];
+    if (!id) continue;
+    const content = block.match(/^Content:\s*(.+)$/m)?.[1] ?? "";
+    notes.push({ id, content });
+  }
+  return { foundCount, notes };
 }
 
 try {
@@ -134,11 +215,13 @@ try {
     const profHelp = await execCli(["createProfile", "--help"], { jsonOnly: false });
     const queryHelp = await execCli(["queryEvents", "--help"], { jsonOnly: false });
 
-    // 2. Generate ephemeral keypairs (Alice & Bob) — private keys stay in RAM only, NEVER written to disk
+    // 2. Generate ephemeral keypairs (Alice, Bob & Carol) — private keys stay in RAM only, NEVER written to disk
     const aliceKp = parseKeypairText((await runCliJson(["createKeypair", "--format", "both"])).json.content[0].text);
     const bobKp = parseKeypairText((await runCliJson(["createKeypair", "--format", "both"])).json.content[0].text);
+    const carolKp = parseKeypairText((await runCliJson(["createKeypair", "--format", "both"])).json.content[0].text);
     assert.ok(verifyKeypair(aliceKp).valid, "Alice keypair must pass oracle");
     assert.ok(verifyKeypair(bobKp).valid, "Bob keypair must pass oracle");
+    assert.ok(verifyKeypair(carolKp).valid, "Carol keypair must pass oracle");
 
     const nprofileRes = await runCliJson([
       "call",
@@ -179,12 +262,13 @@ try {
     ]);
 
     // Also exercise explicit createNostrEvent -> signNostrEvent -> publishNostrEvent
+    const pipelineContent = "Explicit 3-step event: create -> sign -> publish";
     const unsignedRes = await runCliJson([
       "call",
       "createNostrEvent",
       JSON.stringify({
         kind: 1,
-        content: "Explicit 3-step event: create -> sign -> publish",
+        content: pipelineContent,
         tags: [["t", "nip01"]],
         pubkey: aliceKp.pubHex,
       }),
@@ -205,27 +289,64 @@ try {
 
     const receivedKind0 = relay.receivedEvents.find((e) => e.kind === 0);
     const receivedKind1 = relay.receivedEvents.find((e) => e.kind === 1 && e.content === noteContent);
+    const receivedPipeline = relay.receivedEvents.find((e) => e.kind === 1 && e.id === signedEv.id);
     assert.ok(receivedKind0 && verifySignedEvent(receivedKind0).valid);
     assert.ok(receivedKind1 && verifySignedEvent(receivedKind1).valid);
+    assert.ok(receivedPipeline && verifySignedEvent(receivedPipeline).valid);
 
-    // 4. Query profile & events back from the local relay
+    // 4. Query profile & events back from the local relay and validate actual responses
     const getProfRes = await runCliJson([
       "call",
       "getProfile",
       JSON.stringify({ pubkey: aliceKp.npub, relays: [relay.url] }),
     ]);
+    assert.ok(!detectSilentFailure(getProfRes.json).failed, "getProfile returned failure");
+    const getProfText = getProfRes.json?.content?.[0]?.text ?? "";
+    const parsedProfName = getProfText.match(/^Name:\s*(.+)$/m)?.[1]?.trim() ?? "";
+    const parsedProfAbout = getProfText.match(/^About:\s*(.+)$/m)?.[1]?.trim() ?? "";
+    assert.equal(parsedProfName, profName, "getProfile Name did not match published profile");
+    assert.equal(parsedProfAbout, profAbout, "getProfile About did not match published profile");
+    const validatedProfileLines = getProfText
+      .split("\n")
+      .filter((l) => /^(Name|Display Name|About):/.test(l));
+    assert.ok(validatedProfileLines.length >= 2, "getProfile output missing expected metadata lines");
+
     const queryEvRes = await runCliJson([
       "call",
       "queryEvents",
       JSON.stringify({ authors: [aliceKp.pubHex], kinds: [1], relays: [relay.url] }),
     ]);
+    assert.ok(!detectSilentFailure(queryEvRes.json).failed, "queryEvents returned failure");
+    const parsedQuery = parseQueryEventsText(queryEvRes.json?.content?.[0]?.text ?? "");
+    assert.equal(parsedQuery.foundCount, 2, "queryEvents did not report 2 events");
+    assert.equal(parsedQuery.events.length, 2, "queryEvents did not parse 2 event blocks");
+    const queriedNote = parsedQuery.events.find(
+      (e) => e.id === receivedKind1.id && e.kind === 1 && e.content === noteContent,
+    );
+    const queriedPipeline = parsedQuery.events.find(
+      (e) => e.id === signedEv.id && e.kind === 1 && e.content === pipelineContent,
+    );
+    assert.ok(queriedNote, "queryEvents response missing published postNote kind-1 event");
+    assert.ok(queriedPipeline, "queryEvents response missing published 3-step pipeline event");
+
     const kind1Res = await runCliJson([
       "call",
       "getKind1Notes",
       JSON.stringify({ pubkey: aliceKp.npub, limit: 5, relays: [relay.url] }),
     ]);
+    assert.ok(!detectSilentFailure(kind1Res.json).failed, "getKind1Notes returned failure");
+    const parsedKind1 = parseKind1NotesText(kind1Res.json?.content?.[0]?.text ?? "");
+    assert.equal(parsedKind1.foundCount, 2, "getKind1Notes did not report 2 notes");
+    assert.ok(
+      parsedKind1.notes.some((n) => n.id === receivedKind1.id && n.content === noteContent),
+      "getKind1Notes response missing published kind-1 note",
+    );
+    assert.ok(
+      parsedKind1.notes.some((n) => n.id === signedEv.id && n.content === pipelineContent),
+      "getKind1Notes response missing published pipeline note",
+    );
 
-    // 5. NIP-44 encrypt/decrypt + silent failure detection
+    // 5. NIP-44 encrypt/decrypt + wrong-key MAC rejection + silent failure detection
     const secretMessage = "Agent handoff token: relay-sync-verified";
     const encRes = await runCliJson([
       "call",
@@ -239,6 +360,11 @@ try {
     const ciphertext = encRes.json.content[0].text.trim();
     const nip44Meta = verifyNip44PayloadFormat(ciphertext);
     assert.ok(nip44Meta.valid);
+    assert.ok(!ciphertext.includes(secretMessage), "Ciphertext must not contain plaintext");
+    assert.ok(
+      !Buffer.from(ciphertext, "base64").toString("utf8").includes(secretMessage),
+      "Decoded ciphertext must not contain plaintext",
+    );
 
     const decRes = await runCliJson([
       "call",
@@ -251,6 +377,26 @@ try {
     ]);
     const decrypted = decRes.json.content[0].text.trim();
     assert.equal(decrypted, secretMessage);
+
+    const wrongKeyRes = await runCliJson(
+      [
+        "call",
+        "decryptNip44",
+        JSON.stringify({
+          privateKey: carolKp.privHex,
+          senderPubkey: aliceKp.npub,
+          ciphertext,
+        }),
+      ],
+      { allowFailure: true },
+    );
+    const wrongKeyText = (wrongKeyRes.json?.content?.[0]?.text ?? "").trim();
+    assert.notEqual(wrongKeyText, secretMessage, "Wrong-key decryption must not recover plaintext");
+    const wrongKeyCheck = verifySignaledFailure(wrongKeyRes.json, wrongKeyRes.status);
+    assert.ok(
+      wrongKeyCheck.signaled,
+      `Wrong-key NIP-44 decryption did not signal failure: ${wrongKeyCheck.reason}`,
+    );
 
     const badConvertRes = await runCliJson(
       ["convertNip19", "--input", "not-a-nostr-id", "--target-type", "hex"],
@@ -347,7 +493,7 @@ try {
         mark: 1,
       },
       "nip19-nprofile": {
-        command: `node build/app/index.js cli call convertNip19 '{"input":"${shortId(aliceKp.pubHex, 12, 8)}","targetType":"nprofile","relays":["${DISPLAY_RELAY}"]}' --json`,
+        command: `node build/app/index.js cli convertNip19 --input ${aliceKp.pubHex} --target-type nprofile --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "convertNip19 · TLV nprofile",
         top: "Encode pubkey + relay routing hint into one pointer",
         lines: [
@@ -369,7 +515,7 @@ try {
         mark: 1,
       },
       "publish-profile": {
-        command: `node build/app/index.js cli call createProfile '{"privateKey":"$NOSTR_PRIVKEY","name":"${profName}","about":"${profAbout}","relays":["${DISPLAY_RELAY}"]}' --json`,
+        command: `node build/app/index.js cli createProfile --private-key "$NOSTR_PRIVKEY" --name "${profName}" --about "${profAbout}" --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "createProfile · kind 0",
         top: "Profile published to 1/1 local relays",
         lines: [
@@ -381,7 +527,7 @@ try {
         mark: 3,
       },
       "publish-note": {
-        command: `node build/app/index.js cli call postNote '{"privateKey":"$NOSTR_PRIVKEY","content":"${noteContent}","tags":[["t","nai-guide"]],"relays":["${DISPLAY_RELAY}"]}' --json`,
+        command: `node build/app/index.js cli postNote --private-key "$NOSTR_PRIVKEY" --content "${noteContent}" --tags '[["t","nai-guide"]]' --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "postNote · kind 1",
         top: "Note published to 1/1 local relays",
         lines: [
@@ -403,24 +549,21 @@ try {
         mark: 0,
       },
       "query-profile": {
-        command: `node build/app/index.js cli call getProfile '{"pubkey":"${shortId(aliceKp.npub, 16, 10)}","relays":["${DISPLAY_RELAY}"]}' --json`,
+        command: `node build/app/index.js cli getProfile --pubkey ${aliceKp.npub} --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "getProfile · local relay read",
         top: "Profile metadata fetched back from local relay",
-        lines: getProfRes.json.content[0].text
-          .split("\n")
-          .filter((l) => /^(Name|Display Name|About):/.test(l))
-          .concat([`Source relay: ${DISPLAY_RELAY}`]),
+        lines: validatedProfileLines.concat([`Source relay: ${DISPLAY_RELAY}`]),
         mark: 0,
       },
       "query-events": {
-        command: `node build/app/index.js cli call queryEvents '{"authors":["${shortId(aliceKp.pubHex, 14, 8)}"],"kinds":[1],"relays":["${DISPLAY_RELAY}"]}' --json`,
+        command: `node build/app/index.js cli queryEvents --authors '["${aliceKp.pubHex}"]' --kinds '[1]' --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "queryEvents · kind 1 filter",
-        top: "Found 2 signed kind-1 events for this author",
+        top: `Found ${parsedQuery.foundCount} signed kind-1 events for this author`,
         lines: [
-          `ID: ${shortId(receivedKind1.id, 22, 12)}`,
-          `Content: ${noteContent}`,
-          `Pipeline ID: ${shortId(signedEv.id, 18, 12)}`,
-          `Filter: authors=[1], kinds=[1] · EOSE received`,
+          `ID: ${shortId(queriedNote.id, 22, 12)}`,
+          `Content: ${queriedNote.content}`,
+          `Pipeline ID: ${shortId(queriedPipeline.id, 18, 12)}`,
+          `getKind1Notes verified: ${parsedKind1.foundCount} notes · EOSE received`,
         ],
         mark: 1,
       },
@@ -435,7 +578,7 @@ try {
         mark: 1,
       },
       "nip44-roundtrip": {
-        command: `node build/app/index.js cli call encryptNip44 '{"privateKey":"$ALICE_KEY","recipientPubkey":"${shortId(bobKp.npub, 14, 8)}","plaintext":"${secretMessage}"}' --json`,
+        command: `node build/app/index.js cli encryptNip44 --private-key "$ALICE_KEY" --recipient-pubkey ${bobKp.npub} --plaintext "${secretMessage}" --json`,
         tag: "encryptNip44 -> decryptNip44",
         top: "NIP-44 v2 ciphertext decrypts to exact plaintext",
         lines: [
@@ -467,7 +610,7 @@ try {
         mark: 1,
       },
       "transport-cli": {
-        command: `printf '{"input":"${shortId(aliceKp.npub, 14, 8)}","targetType":"hex"}' | node build/app/index.js cli convertNip19 --stdin --json`,
+        command: `printf '{"input":"%s","targetType":"hex"}' "${aliceKp.npub}" | node build/app/index.js cli convertNip19 --stdin --json`,
         tag: "CLI flags & --stdin parity",
         top: "Named flags and piped JSON decode to the exact same bytes",
         lines: [
@@ -491,13 +634,27 @@ try {
       },
     };
 
-    // Strict PII & secret scrub assertion before writing proof.json
+    // Strict command hygiene, PII & secret scrub assertions before writing proof.json
+    for (const [key, entry] of Object.entries(proof)) {
+      if (key === "meta" || !entry?.command) continue;
+      assert.ok(
+        !entry.command.includes("...") && !entry.command.includes("…"),
+        `Command "${key}" must not contain truncated identifiers: ${entry.command}`,
+      );
+      assert.ok(
+        !/'[^']*\$[A-Z_][A-Z0-9_]*[^']*'/.test(entry.command),
+        `Command "${key}" must not place shell variables inside single quotes: ${entry.command}`,
+      );
+    }
+
     const serialized = JSON.stringify(proof, null, 2) + "\n";
     assert.ok(!serialized.includes("/Users/"), "PII check failed: local /Users/ path leaked");
     assert.ok(!serialized.includes(aliceKp.privHex), "Secret leak: Alice privHex found in proof.json");
     assert.ok(!serialized.includes(aliceKp.nsec), "Secret leak: Alice nsec found in proof.json");
     assert.ok(!serialized.includes(bobKp.privHex), "Secret leak: Bob privHex found in proof.json");
     assert.ok(!serialized.includes(bobKp.nsec), "Secret leak: Bob nsec found in proof.json");
+    assert.ok(!serialized.includes(carolKp.privHex), "Secret leak: Carol privHex found in proof.json");
+    assert.ok(!serialized.includes(carolKp.nsec), "Secret leak: Carol nsec found in proof.json");
     assert.ok(!/nsec1[0-9a-z]{20,}/i.test(serialized), "Secret leak: raw nsec string found in proof.json");
 
     fs.writeFileSync("guides/fixtures/proof.json", serialized);

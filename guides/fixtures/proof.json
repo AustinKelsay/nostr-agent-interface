@@ -2,13 +2,13 @@
   "meta": {
     "toolCount": 48,
     "relayExample": "ws://127.0.0.1:7777",
-    "pubHex": "e966baafc7fef4590f7cabb45cc7ecb0cf843efce744fa05141a8e017b9caf14",
-    "npub": "npub1a9nt4t78lm69jrmu4w69e3lvkr8cg0huuaz05pg5r28qz7uu4u2q43kz0e",
-    "nprofile": "nprofile1qqswje464lrlaazepa72hdzuclktpnuy8m7ww386q52p4rsp0ww279qpzdmhxw309ucnydewxqhrqt338gmnwdeh4q4cur",
-    "bobNpub": "npub1fwdgg0agha43x7sem8392dcdjrshnvegdchnxwlh25trl8wuhycqvhweft",
-    "kind0Id": "54fb1fd347e38148349e47645b725fe03592c67afdcd2ce25ea398bfa4be7b05",
-    "kind1Id": "80edd713cf91b2bf165babd39051e832cd8027937f31249eaeb3c50dd5751a4e",
-    "pipelineEventId": "c7043023dacdad792993999890dbbac93cdb15702e4171e05fda3cea5f165cf5",
+    "pubHex": "961dbc4cc52b1e6eb3d60fddebbf118d8f90f6411abd1318568f397ca0f9f83b",
+    "npub": "npub1jcwmcnx99v0xav7kplw7h0c33k8epajpr273xxzk3uuheg8elqas6frwzn",
+    "nprofile": "nprofile1qqsfv8dufnzjk8nwk0tqlh0thugcmrus7eq340gnrptg7wtu5rulswcpzdmhxw309ucnydewxqhrqt338gmnwdehlpnsp8",
+    "bobNpub": "npub1kd9uha8qf2wkzza2dj4jcd93kehttpu5435k6zszsgk787cu24zq3yy50n",
+    "kind0Id": "46cc9b251b2d70dd2dce94ad397c628d7f6d06dcf80ea6b4daa5f1c61bd8431b",
+    "kind1Id": "3fd8c22c36210412161f20628b7e1f697b9b5bb12fd5a6f3e93f5b141ddb19cc",
+    "pipelineEventId": "3ec1d75c481ef6060de73d65ab722de63d889acaeffbb275a429a268ed5cbe6a",
     "nip44Bytes": 131,
     "mcpServerName": "nostr",
     "mcpProtocolVersion": "2024-11-05"
@@ -62,21 +62,21 @@
     "tag": "createKeypair · nsec redacted",
     "top": "secp256k1 keypair verified by independent oracle",
     "lines": [
-      "Public Key (hex):  e966baafc7fef4590f...8e017b9caf14",
-      "Public Key (npub): npub1a9nt4t78lm69jrm...uu4u2q43kz0e",
+      "Public Key (hex):  961dbc4cc52b1e6eb3...397ca0f9f83b",
+      "Public Key (npub): npub1jcwmcnx99v0xav7...8elqas6frwzn",
       "Private Key (hex): [REDACTED — never log or commit]",
       "Private Key (nsec): [REDACTED — store in vault/env]"
     ],
     "mark": 1
   },
   "nip19-nprofile": {
-    "command": "node build/app/index.js cli call convertNip19 '{\"input\":\"e966baafc7fe...7b9caf14\",\"targetType\":\"nprofile\",\"relays\":[\"ws://127.0.0.1:7777\"]}' --json",
+    "command": "node build/app/index.js cli convertNip19 --input 961dbc4cc52b1e6eb3d60fddebbf118d8f90f6411abd1318568f397ca0f9f83b --target-type nprofile --relays '[\"ws://127.0.0.1:7777\"]' --json",
     "tag": "convertNip19 · TLV nprofile",
     "top": "Encode pubkey + relay routing hint into one pointer",
     "lines": [
       "Conversion successful!",
       "Target: nprofile (TLV type 0 = pubkey, type 1 = relay)",
-      "Result: nprofile1qqswje464lrlaaz...8gmnwdeh4q4cur",
+      "Result: nprofile1qqsfv8dufnzjk8n...8gmnwdehlpnsp8",
       "Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777"
     ],
     "mark": 2
@@ -92,24 +92,24 @@
     "mark": 1
   },
   "publish-profile": {
-    "command": "node build/app/index.js cli call createProfile '{\"privateKey\":\"$NOSTR_PRIVKEY\",\"name\":\"NAI Field Guide Bot\",\"about\":\"End-to-end Nostr agent verified on a local NIP-01 relay\",\"relays\":[\"ws://127.0.0.1:7777\"]}' --json",
+    "command": "node build/app/index.js cli createProfile --private-key \"$NOSTR_PRIVKEY\" --name \"NAI Field Guide Bot\" --about \"End-to-end Nostr agent verified on a local NIP-01 relay\" --relays '[\"ws://127.0.0.1:7777\"]' --json",
     "tag": "createProfile · kind 0",
     "top": "Profile published to 1/1 local relays",
     "lines": [
       "Kind: 0 (NIP-01 profile metadata)",
-      "Event ID: 54fb1fd347e38148349e...98bfa4be7b05",
+      "Event ID: 46cc9b251b2d70dd2dce...f1c61bd8431b",
       "Name: NAI Field Guide Bot",
       "Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid"
     ],
     "mark": 3
   },
   "publish-note": {
-    "command": "node build/app/index.js cli call postNote '{\"privateKey\":\"$NOSTR_PRIVKEY\",\"content\":\"Signed kind-1 note published and verified via local NIP-01 relay.\",\"tags\":[[\"t\",\"nai-guide\"]],\"relays\":[\"ws://127.0.0.1:7777\"]}' --json",
+    "command": "node build/app/index.js cli postNote --private-key \"$NOSTR_PRIVKEY\" --content \"Signed kind-1 note published and verified via local NIP-01 relay.\" --tags '[[\"t\",\"nai-guide\"]]' --relays '[\"ws://127.0.0.1:7777\"]' --json",
     "tag": "postNote · kind 1",
     "top": "Note published to 1/1 local relays",
     "lines": [
-      "Note ID: 80edd713cf91b2bf165b...c50dd5751a4e",
-      "Author:  npub1a9nt4t78lm69jrm...4u2q43kz0e",
+      "Note ID: 3fd8c22c36210412161f...5b141ddb19cc",
+      "Author:  npub1jcwmcnx99v0xav7...lqas6frwzn",
       "Content: \"Signed kind-1 note published and verified via local NIP-01 relay.\"",
       "Relay ACK: [\"OK\", event_id, true, \"\"] · Schnorr valid"
     ],
@@ -126,7 +126,7 @@
     "mark": 0
   },
   "query-profile": {
-    "command": "node build/app/index.js cli call getProfile '{\"pubkey\":\"npub1a9nt4t78lm6...4u2q43kz0e\",\"relays\":[\"ws://127.0.0.1:7777\"]}' --json",
+    "command": "node build/app/index.js cli getProfile --pubkey npub1jcwmcnx99v0xav7kplw7h0c33k8epajpr273xxzk3uuheg8elqas6frwzn --relays '[\"ws://127.0.0.1:7777\"]' --json",
     "tag": "getProfile · local relay read",
     "top": "Profile metadata fetched back from local relay",
     "lines": [
@@ -138,14 +138,14 @@
     "mark": 0
   },
   "query-events": {
-    "command": "node build/app/index.js cli call queryEvents '{\"authors\":[\"e966baafc7fef4...7b9caf14\"],\"kinds\":[1],\"relays\":[\"ws://127.0.0.1:7777\"]}' --json",
+    "command": "node build/app/index.js cli queryEvents --authors '[\"961dbc4cc52b1e6eb3d60fddebbf118d8f90f6411abd1318568f397ca0f9f83b\"]' --kinds '[1]' --relays '[\"ws://127.0.0.1:7777\"]' --json",
     "tag": "queryEvents · kind 1 filter",
     "top": "Found 2 signed kind-1 events for this author",
     "lines": [
-      "ID: 80edd713cf91b2bf165bab...c50dd5751a4e",
+      "ID: 3fd8c22c36210412161f20...5b141ddb19cc",
       "Content: Signed kind-1 note published and verified via local NIP-01 relay.",
-      "Pipeline ID: c7043023dacdad7929...3cea5f165cf5",
-      "Filter: authors=[1], kinds=[1] · EOSE received"
+      "Pipeline ID: 3ec1d75c481ef6060d...a268ed5cbe6a",
+      "getKind1Notes verified: 2 notes · EOSE received"
     ],
     "mark": 1
   },
@@ -160,11 +160,11 @@
     "mark": 1
   },
   "nip44-roundtrip": {
-    "command": "node build/app/index.js cli call encryptNip44 '{\"privateKey\":\"$ALICE_KEY\",\"recipientPubkey\":\"npub1fwdgg0agh...cqvhweft\",\"plaintext\":\"Agent handoff token: relay-sync-verified\"}' --json",
+    "command": "node build/app/index.js cli encryptNip44 --private-key \"$ALICE_KEY\" --recipient-pubkey npub1kd9uha8qf2wkzza2dj4jcd93kehttpu5435k6zszsgk787cu24zq3yy50n --plaintext \"Agent handoff token: relay-sync-verified\" --json",
     "tag": "encryptNip44 -> decryptNip44",
     "top": "NIP-44 v2 ciphertext decrypts to exact plaintext",
     "lines": [
-      "Ciphertext (v2, 131B): AszIUHLEOAHOL/8j5aba2cDU...uIA5L17wehM=",
+      "Ciphertext (v2, 131B): AjMkAO97hwbdY37BzjA1o8jg...fy5+vhq03fw=",
       "Decrypted by Bob: Agent handoff token: relay-sync-verified",
       "Plaintext in ciphertext: false · Wrong-key MAC: rejected"
     ],
@@ -192,12 +192,12 @@
     "mark": 1
   },
   "transport-cli": {
-    "command": "printf '{\"input\":\"npub1a9nt4t78l...2q43kz0e\",\"targetType\":\"hex\"}' | node build/app/index.js cli convertNip19 --stdin --json",
+    "command": "printf '{\"input\":\"%s\",\"targetType\":\"hex\"}' \"npub1jcwmcnx99v0xav7kplw7h0c33k8epajpr273xxzk3uuheg8elqas6frwzn\" | node build/app/index.js cli convertNip19 --stdin --json",
     "tag": "CLI flags & --stdin parity",
     "top": "Named flags and piped JSON decode to the exact same bytes",
     "lines": [
-      "Flags (--input / --target-type): e966baafc7fef4590f...8e017b9caf14",
-      "Stdin ({\"input\",\"targetType\"}):  e966baafc7fef4590f...8e017b9caf14",
+      "Flags (--input / --target-type): 961dbc4cc52b1e6eb3...397ca0f9f83b",
+      "Stdin ({\"input\",\"targetType\"}):  961dbc4cc52b1e6eb3...397ca0f9f83b",
       "Exact 64-hex match: true"
     ],
     "mark": 2
@@ -209,7 +209,7 @@
     "lines": [
       "serverInfo: nostr (2024-11-05)",
       "tools/list count: 48 (matches CLI 48/48)",
-      "tools/call convertNip19: e966baafc7fef4590f...8e017b9caf14",
+      "tools/call convertNip19: 961dbc4cc52b1e6eb3...397ca0f9f83b",
       "CLI == MCP output parity: true"
     ],
     "mark": 3

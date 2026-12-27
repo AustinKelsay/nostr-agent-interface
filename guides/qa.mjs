@@ -224,6 +224,39 @@ try {
       console.log("PASS PDF post-export checks: 6 pages verified via pdfinfo + pdftoppm");
     }
 
+    const htmlIdsCache = new Map();
+    async function getHtmlIds(filePath) {
+      if (!htmlIdsCache.has(filePath)) {
+        const html = NodeFS.readFileSync(filePath, "utf8");
+        const ids = await page.evaluate((markup) => {
+          const doc = new DOMParser().parseFromString(markup, "text/html");
+          return Array.from(doc.querySelectorAll("[id]"), (el) => el.id);
+        }, html);
+        htmlIdsCache.set(filePath, new Set(ids));
+      }
+      return htmlIdsCache.get(filePath);
+    }
+
+    async function verifyPageLinks(pageKey) {
+      const links = await page.locator("a").evaluateAll((as) => as.map((a) => a.href));
+      for (const link of links) {
+        if (!link.startsWith("file://")) continue;
+        const hashIdx = link.indexOf("#");
+        const baseHref = hashIdx === -1 ? link : link.slice(0, hashIdx);
+        const rawFragment = hashIdx === -1 ? "" : link.slice(hashIdx + 1);
+        const targetPath = NodeURL.fileURLToPath(baseHref);
+        NodeAssert.ok(NodeFS.existsSync(targetPath), `Broken link on ${pageKey}.html: ${link}`);
+        if (rawFragment.length > 0 && targetPath.endsWith(".html")) {
+          const fragment = decodeURIComponent(rawFragment);
+          const ids = await getHtmlIds(targetPath);
+          NodeAssert.ok(
+            ids.has(fragment),
+            `Broken fragment target on ${pageKey}.html: ${link} (#${fragment} missing in ${NodePath.basename(targetPath)})`,
+          );
+        }
+      }
+    }
+
     // 3. Desktop (1440x900) and Mobile (390x844) browser QA across index, 6 chapters, and start.html
     for (const [width, height] of [
       [1440, 900],
@@ -236,11 +269,7 @@ try {
         const key = lesson?.[0] ?? "index";
         await visit(key);
 
-        const links = await page.locator("a").evaluateAll((as) => as.map((a) => a.href));
-        for (const link of links) {
-          const targetPath = NodeURL.fileURLToPath(link.split("#")[0]);
-          NodeAssert.ok(NodeFS.existsSync(targetPath), `Broken link on ${key}.html: ${link}`);
-        }
+        await verifyPageLinks(key);
 
         // Check video playback if MP4 exists locally
         const videoSrc = await page.locator("video").getAttribute("src");
@@ -303,6 +332,7 @@ try {
 
       // Check interactive offline 48-tool index (start.html)
       await visit("start");
+      await verifyPageLinks("start");
       const search = page.locator("#find");
       const visibleTools = page.locator(".catalog li:not([hidden])");
       NodeAssert.equal(await visibleTools.count(), toolsManifest.toolCount);

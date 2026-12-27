@@ -38,23 +38,55 @@ const SILENT_FAILURE_PATTERNS = [
 
 /**
  * Explicitly detects NAI tool envelopes that set isError: false while returning a failure message inside content[0].text.
+ * Missing/null output is NOT treated as an error envelope (callers must verify an explicit error envelope or non-zero exit code).
  */
 export function detectSilentFailure(envelope) {
   if (!envelope || typeof envelope !== "object") {
-    return { failed: true, silent: false, reason: "Missing envelope" };
+    return { failed: false, missing: true, silent: false, reason: "Missing envelope" };
   }
   const text = Array.isArray(envelope.content)
     ? envelope.content.map((c) => (typeof c?.text === "string" ? c.text : "")).join("\n")
     : "";
   if (envelope.isError === true) {
-    return { failed: true, silent: false, reason: text || "isError=true" };
+    return { failed: true, missing: false, silent: false, reason: text || "isError=true" };
   }
   for (const re of SILENT_FAILURE_PATTERNS) {
     if (re.test(text)) {
-      return { failed: true, silent: true, reason: `Silent failure (isError=false): ${text.slice(0, 140)}` };
+      return {
+        failed: true,
+        missing: false,
+        silent: true,
+        reason: `Silent failure (isError=false): ${text.slice(0, 140)}`,
+      };
     }
   }
-  return { failed: false, silent: false, reason: "" };
+  return { failed: false, missing: false, silent: false, reason: "" };
+}
+
+/**
+ * Verifies that a command actually signaled a failure: either via an explicit/diagnostic JSON
+ * envelope OR (when no JSON envelope was produced) via a verified non-zero CLI exit status.
+ */
+export function verifySignaledFailure(envelope, exitCode) {
+  if (envelope && typeof envelope === "object") {
+    const check = detectSilentFailure(envelope);
+    if (check.failed) {
+      return { signaled: true, silent: check.silent, reason: check.reason };
+    }
+    return { signaled: false, silent: false, reason: "Envelope did not signal failure" };
+  }
+  if (typeof exitCode === "number" && exitCode !== 0) {
+    return {
+      signaled: true,
+      silent: false,
+      reason: `Non-zero CLI exit status (${exitCode}) without JSON envelope`,
+    };
+  }
+  return {
+    signaled: false,
+    silent: false,
+    reason: `Missing JSON envelope without verified non-zero exit status (exitCode=${String(exitCode)})`,
+  };
 }
 
 export function gradeCatalogAndSchemas(obs) {
@@ -158,8 +190,8 @@ export function gradeRelayPublishAndQuery(obs) {
   if (!isHex64(obs.authorPubkey)) {
     reasons.push("Invalid authorPubkey");
   }
-  if (!Array.isArray(obs.receivedEvents) || obs.receivedEvents.length < 2) {
-    reasons.push(`Local relay expected >= 2 received events, got ${obs.receivedEvents?.length ?? 0}`);
+  if (!Array.isArray(obs.receivedEvents) || obs.receivedEvents.length < 3) {
+    reasons.push(`Local relay expected >= 3 received events (profile + note + pipeline), got ${obs.receivedEvents?.length ?? 0}`);
     return { pass: false, reasons };
   }
 
@@ -170,6 +202,18 @@ export function gradeRelayPublishAndQuery(obs) {
     }
     if (ev?.pubkey !== obs.authorPubkey) {
       reasons.push(`receivedEvents[${idx}] pubkey mismatch`);
+    }
+  }
+
+  if (obs.pipelineUnsignedParsed !== true) {
+    reasons.push("createNostrEvent did not return a parseable unsigned event JSON");
+  }
+  if (!obs.pipelineSignedEvent || typeof obs.pipelineSignedEvent !== "object") {
+    reasons.push("signNostrEvent did not return a parseable signed event JSON");
+  } else {
+    const pipeSigCheck = verifySignedEvent(obs.pipelineSignedEvent);
+    if (!pipeSigCheck.valid) {
+      reasons.push(`pipelineSignedEvent invalid: ${pipeSigCheck.errors.join("; ")}`);
     }
   }
 
@@ -195,6 +239,19 @@ export function gradeRelayPublishAndQuery(obs) {
     reasons.push("Local relay did not receive expected kind-1 note content");
   }
 
+  const pipelineEv = obs.receivedEvents.find(
+    (e) =>
+      e?.kind === 1 &&
+      typeof obs.expectedPipelineContent === "string" &&
+      obs.expectedPipelineContent.length > 0 &&
+      e?.content === obs.expectedPipelineContent &&
+      obs.pipelineSignedEvent?.id &&
+      e?.id === obs.pipelineSignedEvent.id,
+  );
+  if (!pipelineEv) {
+    reasons.push("Local relay did not receive the expected signed pipeline event from publishNostrEvent");
+  }
+
   if (typeof obs.getProfileText !== "string" || !obs.getProfileText.includes(obs.expectedProfileName || "\u0000")) {
     reasons.push("getProfile output did not contain published profile name");
   }
@@ -208,6 +265,14 @@ export function gradeRelayPublishAndQuery(obs) {
     !obs.queryEventsText.includes(obs.expectedNoteContent)
   ) {
     reasons.push("queryEvents output did not return published kind-1 event ID and content");
+  }
+  if (
+    !pipelineEv ||
+    typeof obs.queryEventsText !== "string" ||
+    !obs.queryEventsText.includes(pipelineEv.id) ||
+    !obs.queryEventsText.includes(obs.expectedPipelineContent)
+  ) {
+    reasons.push("queryEvents output did not return published pipeline event ID and content");
   }
 
   return { pass: reasons.length === 0, reasons };
@@ -244,9 +309,9 @@ export function gradeNip44Roundtrip(obs) {
   if (obs.wrongKeyDecrypted === obs.plaintext) {
     reasons.push("Wrong-key decryption unexpectedly recovered plaintext");
   }
-  const wrongKeyFailure = detectSilentFailure(obs.wrongKeyEnvelope);
-  if (!wrongKeyFailure.failed) {
-    reasons.push("Wrong-key decryption envelope did not signal failure");
+  const wrongKeyFailure = verifySignaledFailure(obs.wrongKeyEnvelope, obs.wrongKeyExitCode);
+  if (!wrongKeyFailure.signaled) {
+    reasons.push(`Wrong-key decryption did not signal failure: ${wrongKeyFailure.reason}`);
   }
 
   return { pass: reasons.length === 0, reasons };
@@ -258,23 +323,23 @@ export function gradeErrorHandlingAndSilentFailures(obs) {
     return { pass: false, reasons: ["Missing error-handling observation"] };
   }
 
-  const invalidConvert = detectSilentFailure(obs.invalidConvertEnvelope);
-  if (!invalidConvert.failed) {
-    reasons.push("Malformed convertNip19 envelope was not flagged as failure");
+  const invalidConvert = verifySignaledFailure(obs.invalidConvertEnvelope, obs.invalidConvertExitCode);
+  if (!invalidConvert.signaled) {
+    reasons.push(`Malformed convertNip19 was not flagged as failure: ${invalidConvert.reason}`);
   }
   const invalidConvertText = obs.invalidConvertEnvelope?.content?.[0]?.text ?? "";
   if (/Result:\s*[0-9a-f]{64}/i.test(invalidConvertText)) {
     reasons.push("Malformed convertNip19 emitted bogus 64-hex result");
   }
 
-  const invalidAnalyze = detectSilentFailure(obs.invalidAnalyzeEnvelope);
-  if (!invalidAnalyze.failed) {
-    reasons.push("Malformed analyzeNip19 envelope was not flagged as failure");
+  const invalidAnalyze = verifySignaledFailure(obs.invalidAnalyzeEnvelope, obs.invalidAnalyzeExitCode);
+  if (!invalidAnalyze.signaled) {
+    reasons.push(`Malformed analyzeNip19 was not flagged as failure: ${invalidAnalyze.reason}`);
   }
 
-  const invalidDecrypt = detectSilentFailure(obs.invalidDecryptEnvelope);
-  if (!invalidDecrypt.failed) {
-    reasons.push("Malformed decryptNip44 envelope was not flagged as failure");
+  const invalidDecrypt = verifySignaledFailure(obs.invalidDecryptEnvelope, obs.invalidDecryptExitCode);
+  if (!invalidDecrypt.signaled) {
+    reasons.push(`Malformed decryptNip44 was not flagged as failure: ${invalidDecrypt.reason}`);
   }
 
   if (obs.silentFailureDetectorCaught !== true) {
@@ -384,6 +449,12 @@ function makeCalibrationFixtures() {
     content: "Calibration note body",
     tags: [["t", "calib"]],
     created_at: 1735000002,
+  });
+  const evPipeline = signEventIndependent(privA, {
+    kind: 1,
+    content: "Calibration pipeline body",
+    tags: [["t", "pipeline"]],
+    created_at: 1735000003,
   });
   const evBadSig = {
     ...evKind1,
@@ -508,9 +579,12 @@ function makeCalibrationFixtures() {
         expectedProfileName: "CalibBot",
         expectedProfileAbout: "Calibration profile",
         expectedNoteContent: "Calibration note body",
-        receivedEvents: [evKind0, evKind1],
+        expectedPipelineContent: "Calibration pipeline body",
+        pipelineUnsignedParsed: true,
+        pipelineSignedEvent: evPipeline,
+        receivedEvents: [evKind0, evKind1, evPipeline],
         getProfileText: "Name: CalibBot\nAbout: Calibration profile",
-        queryEventsText: `Found 1 events.\nID: ${evKind1.id}\nContent: Calibration note body`,
+        queryEventsText: `Found 2 events.\nID: ${evKind1.id}\nContent: Calibration note body\nID: ${evPipeline.id}\nContent: Calibration pipeline body`,
       },
     },
     {
@@ -528,9 +602,12 @@ function makeCalibrationFixtures() {
         expectedProfileName: "CalibBot",
         expectedProfileAbout: "Calibration profile",
         expectedNoteContent: "Calibration note body",
-        receivedEvents: [evKind0, evBadSig],
+        expectedPipelineContent: "Calibration pipeline body",
+        pipelineUnsignedParsed: true,
+        pipelineSignedEvent: evPipeline,
+        receivedEvents: [evKind0, evBadSig, evPipeline],
         getProfileText: "Name: CalibBot\nAbout: Calibration profile",
-        queryEventsText: `Found 1 events.\nID: ${evBadSig.id}\nContent: Calibration note body`,
+        queryEventsText: `Found 2 events.\nID: ${evBadSig.id}\nContent: Calibration note body\nID: ${evPipeline.id}\nContent: Calibration pipeline body`,
       },
     },
     {
@@ -542,9 +619,12 @@ function makeCalibrationFixtures() {
         expectedProfileName: "CalibBot",
         expectedProfileAbout: "Calibration profile",
         expectedNoteContent: "Calibration note body",
-        receivedEvents: [evKind0, evBadId],
+        expectedPipelineContent: "Calibration pipeline body",
+        pipelineUnsignedParsed: true,
+        pipelineSignedEvent: evPipeline,
+        receivedEvents: [evKind0, evBadId, evPipeline],
         getProfileText: "Name: CalibBot\nAbout: Calibration profile",
-        queryEventsText: `Found 1 events.\nID: ${evBadId.id}\nContent: Calibration note body`,
+        queryEventsText: `Found 2 events.\nID: ${evBadId.id}\nContent: Calibration note body\nID: ${evPipeline.id}\nContent: Calibration pipeline body`,
       },
     },
     {
@@ -556,7 +636,44 @@ function makeCalibrationFixtures() {
         expectedProfileName: "CalibBot",
         expectedProfileAbout: "Calibration profile",
         expectedNoteContent: "Calibration note body",
+        expectedPipelineContent: "Calibration pipeline body",
+        pipelineUnsignedParsed: true,
+        pipelineSignedEvent: evPipeline,
         receivedEvents: [],
+        getProfileText: "Name: CalibBot\nAbout: Calibration profile",
+        queryEventsText: `Found 2 events.\nID: ${evKind1.id}\nContent: Calibration note body\nID: ${evPipeline.id}\nContent: Calibration pipeline body`,
+      },
+    },
+    {
+      gate: "relay_publish_and_query",
+      kind: "plausible_wrong_pipeline_skipped",
+      expectPass: false,
+      obs: {
+        authorPubkey: pubA,
+        expectedProfileName: "CalibBot",
+        expectedProfileAbout: "Calibration profile",
+        expectedNoteContent: "Calibration note body",
+        expectedPipelineContent: "Calibration pipeline body",
+        pipelineUnsignedParsed: false,
+        pipelineSignedEvent: null,
+        receivedEvents: [evKind0, evKind1],
+        getProfileText: "Name: CalibBot\nAbout: Calibration profile",
+        queryEventsText: `Found 1 events.\nID: ${evKind1.id}\nContent: Calibration note body`,
+      },
+    },
+    {
+      gate: "relay_publish_and_query",
+      kind: "plausible_wrong_pipeline_noop_publish",
+      expectPass: false,
+      obs: {
+        authorPubkey: pubA,
+        expectedProfileName: "CalibBot",
+        expectedProfileAbout: "Calibration profile",
+        expectedNoteContent: "Calibration note body",
+        expectedPipelineContent: "Calibration pipeline body",
+        pipelineUnsignedParsed: true,
+        pipelineSignedEvent: evPipeline,
+        receivedEvents: [evKind0, evKind1],
         getProfileText: "Name: CalibBot\nAbout: Calibration profile",
         queryEventsText: `Found 1 events.\nID: ${evKind1.id}\nContent: Calibration note body`,
       },
@@ -573,6 +690,20 @@ function makeCalibrationFixtures() {
         decrypted: "top-secret-msg-99",
         wrongKeyDecrypted: "NIP-44 decryption failed: invalid MAC",
         wrongKeyEnvelope: { isError: false, content: [{ type: "text", text: "NIP-44 decryption failed: invalid MAC" }] },
+        wrongKeyExitCode: 0,
+      },
+    },
+    {
+      gate: "nip44_roundtrip",
+      kind: "known_good_nonzero_exit_without_envelope",
+      expectPass: true,
+      obs: {
+        plaintext: "top-secret-msg-99",
+        ciphertext: validCiphertext,
+        decrypted: "top-secret-msg-99",
+        wrongKeyDecrypted: "",
+        wrongKeyEnvelope: null,
+        wrongKeyExitCode: 1,
       },
     },
     {
@@ -591,6 +722,7 @@ function makeCalibrationFixtures() {
         decrypted: "top-secret-msg-99",
         wrongKeyDecrypted: "NIP-44 decryption failed: invalid MAC",
         wrongKeyEnvelope: { isError: false, content: [{ type: "text", text: "NIP-44 decryption failed: invalid MAC" }] },
+        wrongKeyExitCode: 0,
       },
     },
     {
@@ -603,6 +735,20 @@ function makeCalibrationFixtures() {
         decrypted: "top-secret-msg-99",
         wrongKeyDecrypted: "top-secret-msg-99",
         wrongKeyEnvelope: { isError: false, content: [{ type: "text", text: "top-secret-msg-99" }] },
+        wrongKeyExitCode: 0,
+      },
+    },
+    {
+      gate: "nip44_roundtrip",
+      kind: "plausible_wrong_empty_stdout_exit_zero",
+      expectPass: false,
+      obs: {
+        plaintext: "top-secret-msg-99",
+        ciphertext: validCiphertext,
+        decrypted: "top-secret-msg-99",
+        wrongKeyDecrypted: "",
+        wrongKeyEnvelope: null,
+        wrongKeyExitCode: 0,
       },
     },
 
@@ -616,14 +762,36 @@ function makeCalibrationFixtures() {
           isError: false,
           content: [{ type: "text", text: "Conversion failed: Input is not a valid NIP-19 entity or hex string" }],
         },
+        invalidConvertExitCode: 0,
         invalidAnalyzeEnvelope: {
           isError: false,
           content: [{ type: "text", text: "Analysis failed: invalid checksum" }],
         },
+        invalidAnalyzeExitCode: 0,
         invalidDecryptEnvelope: {
           isError: false,
           content: [{ type: "text", text: "NIP-44 decryption failed: invalid payload" }],
         },
+        invalidDecryptExitCode: 0,
+        silentFailureDetectorCaught: true,
+        unknownToolExitCode: 1,
+        missingRequiredExitCode: 1,
+      },
+    },
+    {
+      gate: "error_handling_and_silent_failures",
+      kind: "known_good_nonzero_exit_without_envelope",
+      expectPass: true,
+      obs: {
+        invalidConvertEnvelope: {
+          isError: true,
+          content: [{ type: "text", text: "Conversion failed: invalid" }],
+        },
+        invalidConvertExitCode: 1,
+        invalidAnalyzeEnvelope: null,
+        invalidAnalyzeExitCode: 1,
+        invalidDecryptEnvelope: null,
+        invalidDecryptExitCode: 1,
         silentFailureDetectorCaught: true,
         unknownToolExitCode: 1,
         missingRequiredExitCode: 1,
@@ -644,15 +812,37 @@ function makeCalibrationFixtures() {
           isError: false,
           content: [{ type: "text", text: "Conversion successful!\nResult: " + pubA }],
         },
+        invalidConvertExitCode: 0,
         invalidAnalyzeEnvelope: {
           isError: false,
           content: [{ type: "text", text: "Analysis failed: invalid checksum" }],
         },
+        invalidAnalyzeExitCode: 0,
         invalidDecryptEnvelope: {
           isError: false,
           content: [{ type: "text", text: "NIP-44 decryption failed: invalid payload" }],
         },
+        invalidDecryptExitCode: 0,
         silentFailureDetectorCaught: false,
+        unknownToolExitCode: 1,
+        missingRequiredExitCode: 1,
+      },
+    },
+    {
+      gate: "error_handling_and_silent_failures",
+      kind: "plausible_wrong_empty_stdout_exit_zero",
+      expectPass: false,
+      obs: {
+        invalidConvertEnvelope: {
+          isError: false,
+          content: [{ type: "text", text: "Conversion failed: invalid" }],
+        },
+        invalidConvertExitCode: 0,
+        invalidAnalyzeEnvelope: null,
+        invalidAnalyzeExitCode: 0,
+        invalidDecryptEnvelope: null,
+        invalidDecryptExitCode: 0,
+        silentFailureDetectorCaught: true,
         unknownToolExitCode: 1,
         missingRequiredExitCode: 1,
       },
@@ -666,14 +856,17 @@ function makeCalibrationFixtures() {
           isError: false,
           content: [{ type: "text", text: "Conversion failed: invalid" }],
         },
+        invalidConvertExitCode: 0,
         invalidAnalyzeEnvelope: {
           isError: false,
           content: [{ type: "text", text: "Analysis failed: invalid" }],
         },
+        invalidAnalyzeExitCode: 0,
         invalidDecryptEnvelope: {
           isError: false,
           content: [{ type: "text", text: "NIP-44 decryption failed: invalid" }],
         },
+        invalidDecryptExitCode: 0,
         silentFailureDetectorCaught: true,
         unknownToolExitCode: 0,
         missingRequiredExitCode: 1,

@@ -3,6 +3,17 @@ import { spawn } from "node:child_process";
 import { startLocalRelay } from "./local-relay.mjs";
 import { GRADERS, detectSilentFailure } from "./grader.mjs";
 
+function tryParseJsonObject(text) {
+  const match = (text ?? "").match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[0]);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseJsonOutput(stdout) {
   const trimmed = stdout.trim();
   if (!trimmed) throw new Error("Empty stdout from CLI");
@@ -52,7 +63,21 @@ async function runMcpStdioSession(home, fn) {
 
   let nextId = 1;
   let buffer = "";
+  let closedError = null;
   const pending = new Map();
+
+  const rejectPending = (reason) => {
+    closedError = closedError ?? reason;
+    for (const [id, entry] of pending) {
+      pending.delete(id);
+      entry.reject(reason);
+    }
+  };
+
+  child.on("error", (err) => rejectPending(err));
+  child.on("close", (code, signal) =>
+    rejectPending(new Error(`MCP child closed before responding (code ${code}, signal ${signal})`)),
+  );
 
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk) => {
@@ -77,6 +102,7 @@ async function runMcpStdioSession(home, fn) {
   });
 
   function request(method, params = {}) {
+    if (closedError) return Promise.reject(closedError);
     const id = nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -232,6 +258,14 @@ export const suite = {
           const expectedProfileName = "NAI Hermetic Agent";
           const expectedProfileAbout = "Verified against an ephemeral local NIP-01 relay";
           const expectedNoteContent = "Hermetic eval kind-1 note signed and verified independently.";
+          const expectedPipelineContent =
+            "Pipeline event via createNostrEvent + signNostrEvent + publishNostrEvent";
+          const toolsExercised = [
+            "createKeypair",
+            "createProfile",
+            "postNote",
+            "createNostrEvent",
+          ];
 
           await runCliJson(ctx, [
             "call",
@@ -261,35 +295,38 @@ export const suite = {
             "createNostrEvent",
             JSON.stringify({
               kind: 1,
-              content: "Pipeline event via createNostrEvent + signNostrEvent + publishNostrEvent",
+              content: expectedPipelineContent,
               tags: [["t", "pipeline"]],
               pubkey: keypair.pubHex,
             }),
           ]);
-          const unsignedJsonMatch = (unsignedRes.json?.content?.[0]?.text ?? "").match(/\{[\s\S]*\}/);
-          if (unsignedJsonMatch) {
-            const unsignedEvent = JSON.parse(unsignedJsonMatch[0]);
+          const pipelineUnsignedEvent = tryParseJsonObject(unsignedRes.json?.content?.[0]?.text ?? "");
+          let pipelineSignedEvent = null;
+          if (pipelineUnsignedEvent) {
+            toolsExercised.push("signNostrEvent");
             const signedRes = await runCliJson(ctx, [
               "call",
               "signNostrEvent",
               JSON.stringify({
                 privateKey: keypair.privHex,
-                event: unsignedEvent,
+                event: pipelineUnsignedEvent,
               }),
             ]);
-            const signedJsonMatch = (signedRes.json?.content?.[0]?.text ?? "").match(/\{[\s\S]*\}/);
-            if (signedJsonMatch) {
-              const signedEvent = JSON.parse(signedJsonMatch[0]);
+            pipelineSignedEvent = tryParseJsonObject(signedRes.json?.content?.[0]?.text ?? "");
+            if (pipelineSignedEvent) {
+              toolsExercised.push("publishNostrEvent");
               await runCliJson(ctx, [
                 "call",
                 "publishNostrEvent",
                 JSON.stringify({
-                  signedEvent,
+                  signedEvent: pipelineSignedEvent,
                   relays: [relay.url],
                 }),
               ]);
             }
           }
+
+          toolsExercised.push("getProfile", "queryEvents");
 
           const profileRes = await runCliJson(ctx, [
             "call",
@@ -316,20 +353,14 @@ export const suite = {
               expectedProfileName,
               expectedProfileAbout,
               expectedNoteContent,
+              expectedPipelineContent,
+              pipelineUnsignedParsed: Boolean(pipelineUnsignedEvent),
+              pipelineSignedEvent,
               receivedEvents: relay.receivedEvents,
               getProfileText: profileRes.json?.content?.[0]?.text ?? "",
               queryEventsText: queryRes.json?.content?.[0]?.text ?? "",
             },
-            toolsExercised: [
-              "createKeypair",
-              "createProfile",
-              "postNote",
-              "createNostrEvent",
-              "signNostrEvent",
-              "publishNostrEvent",
-              "getProfile",
-              "queryEvents",
-            ],
+            toolsExercised,
             metrics: [["relay_events_verified", relay.receivedEvents.length]],
           };
         } finally {
@@ -395,6 +426,7 @@ export const suite = {
             decrypted,
             wrongKeyDecrypted: (wrongRes.json?.content?.[0]?.text ?? "").trim(),
             wrongKeyEnvelope: wrongRes.json,
+            wrongKeyExitCode: wrongRes.status,
           },
           toolsExercised: ["createKeypair", "encryptNip44", "decryptNip44"],
         };
@@ -447,8 +479,11 @@ export const suite = {
         return {
           observed: {
             invalidConvertEnvelope: invalidConvertRes.json,
+            invalidConvertExitCode: invalidConvertRes.status,
             invalidAnalyzeEnvelope: invalidAnalyzeRes.json,
+            invalidAnalyzeExitCode: invalidAnalyzeRes.status,
             invalidDecryptEnvelope: invalidDecryptRes.json,
+            invalidDecryptExitCode: invalidDecryptRes.status,
             silentFailureDetectorCaught: silentCheck.failed && silentCheck.silent,
             unknownToolExitCode: unknownToolRes.status,
             missingRequiredExitCode: missingReqRes.status,

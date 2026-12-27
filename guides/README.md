@@ -4,7 +4,7 @@ Discover 48 tools, generate keys safely, publish signed events to a local NIP-01
 
 [Visual guide](index.html) · [48-tool index](start.html) · [Print layout](print.html) · [Production notes](video/production.md) · [Eval report](../evals/report.md)
 
-Run npm ci and npm run build from the repository root. Every command below runs locally against the built CLI, an ephemeral 127.0.0.1 NIP-01 relay, and the MCP stdio server. Never print or commit raw nsec private keys.
+Run npm ci and npm run build from the repository root. Before the publish and query exercises, start the local NIP-01 relay in a second terminal with node evals/env/local-relay.mjs --port 7777 (press Ctrl+C to stop it when done). Export NOSTR_PRIVKEY / ALICE_KEY in your shell instead of pasting nsec into transcripts or logs.
 
 01. [Discover the 48-tool catalog](discover.html)
 02. [Generate keys & convert NIP-19 safely](keys.html)
@@ -83,8 +83,8 @@ Captured output · createKeypair · nsec redacted
 
 ```text
 secp256k1 keypair verified by independent oracle
-Public Key (hex):  e966baafc7fef4590f...8e017b9caf14
-Public Key (npub): npub1a9nt4t78lm69jrm...uu4u2q43kz0e
+Public Key (hex):  961dbc4cc52b1e6eb3...397ca0f9f83b
+Public Key (npub): npub1jcwmcnx99v0xav7...8elqas6frwzn
 Private Key (hex): [REDACTED — never log or commit]
 Private Key (nsec): [REDACTED — store in vault/env]
 ```
@@ -94,7 +94,7 @@ Private Key (nsec): [REDACTED — store in vault/env]
 Pass the public hex with targetType nprofile and a relays array. Independent bech32 TLV decoding confirms type 0 holds the 32-byte pubkey and type 1 carries the relay URL.
 
 ```sh
-node build/app/index.js cli call convertNip19 '{"input":"e966baafc7fe...7b9caf14","targetType":"nprofile","relays":["ws://127.0.0.1:7777"]}' --json
+node build/app/index.js cli convertNip19 --input 961dbc4cc52b1e6eb3d60fddebbf118d8f90f6411abd1318568f397ca0f9f83b --target-type nprofile --relays '["ws://127.0.0.1:7777"]' --json
 ```
 
 Captured output · convertNip19 · TLV nprofile
@@ -103,7 +103,7 @@ Captured output · convertNip19 · TLV nprofile
 Encode pubkey + relay routing hint into one pointer
 Conversion successful!
 Target: nprofile (TLV type 0 = pubkey, type 1 = relay)
-Result: nprofile1qqswje464lrlaaz...8gmnwdeh4q4cur
+Result: nprofile1qqsfv8dufnzjk8n...8gmnwdehlpnsp8
 Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777
 ```
 
@@ -115,16 +115,16 @@ Publish a real kind-0 profile and kind-1 note to a local NIP-01 relay and verify
 
 ### 1. Trace the NIP-01 signing flow
 
-Each Nostr event computes id = sha256([0, pubkey, created_at, kind, tags, content]) and signs id with BIP-340 Schnorr before sending ["EVENT", event] to the relay.
+Start the local relay in another terminal with node evals/env/local-relay.mjs --port 7777 (Ctrl+C to stop). Each event computes id = sha256([0, pubkey, created_at, kind, tags, content]) and signs id with BIP-340 Schnorr before sending.
 
-![Serialize, SHA-256 hash, Schnorr sign, and publish.](assets/diag-publish.png)
+![Serialize, SHA-256 hash, Schnorr sign, and send.](assets/diag-publish.png)
 
 ### 2. Publish kind-0 metadata
 
 Invoke createProfile targeting your local relay URL. The relay stores the kind-0 JSON metadata event and returns ["OK", id, true, ""].
 
 ```sh
-node build/app/index.js cli call createProfile '{"privateKey":"$NOSTR_PRIVKEY","name":"NAI Field Guide Bot","about":"End-to-end Nostr agent verified on a local NIP-01 relay","relays":["ws://127.0.0.1:7777"]}' --json
+node build/app/index.js cli createProfile --private-key "$NOSTR_PRIVKEY" --name "NAI Field Guide Bot" --about "End-to-end Nostr agent verified on a local NIP-01 relay" --relays '["ws://127.0.0.1:7777"]' --json
 ```
 
 Captured output · createProfile · kind 0
@@ -132,7 +132,7 @@ Captured output · createProfile · kind 0
 ```text
 Profile published to 1/1 local relays
 Kind: 0 (NIP-01 profile metadata)
-Event ID: 54fb1fd347e38148349e...98bfa4be7b05
+Event ID: 46cc9b251b2d70dd2dce...f1c61bd8431b
 Name: NAI Field Guide Bot
 Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid
 ```
@@ -142,15 +142,15 @@ Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid
 Call postNote with content, tags, and relays. Independent cryptographic verification confirms both the kind-0 profile and kind-1 note carry valid Schnorr signatures.
 
 ```sh
-node build/app/index.js cli call postNote '{"privateKey":"$NOSTR_PRIVKEY","content":"Signed kind-1 note published and verified via local NIP-01 relay.","tags":[["t","nai-guide"]],"relays":["ws://127.0.0.1:7777"]}' --json
+node build/app/index.js cli postNote --private-key "$NOSTR_PRIVKEY" --content "Signed kind-1 note published and verified via local NIP-01 relay." --tags '[["t","nai-guide"]]' --relays '["ws://127.0.0.1:7777"]' --json
 ```
 
 Captured output · postNote · kind 1
 
 ```text
 Note published to 1/1 local relays
-Note ID: 80edd713cf91b2bf165b...c50dd5751a4e
-Author:  npub1a9nt4t78lm69jrm...4u2q43kz0e
+Note ID: 3fd8c22c36210412161f...5b141ddb19cc
+Author:  npub1jcwmcnx99v0xav7...lqas6frwzn
 Content: "Signed kind-1 note published and verified via local NIP-01 relay."
 Relay ACK: ["OK", event_id, true, ""] · Schnorr valid
 ```
@@ -163,7 +163,7 @@ Read the published profile and kind-1 notes back from the local relay using stru
 
 ### 1. Follow the REQ and EOSE cycle
 
-Sending a narrow REQ filter avoids pulling unrelated relay traffic. The client collects matching events until EOSE and closes the subscription cleanly.
+Keep node evals/env/local-relay.mjs --port 7777 running from Chapter 03 (stop it with Ctrl+C after querying). A narrow REQ filter collects matching events until EOSE and closes cleanly.
 
 ![Relays stream matching EVENT frames, then EOSE.](assets/diag-query.png)
 
@@ -172,7 +172,7 @@ Sending a narrow REQ filter avoids pulling unrelated relay traffic. The client c
 Call getProfile with the agent's npub and local relay URL. Confirm Name and About match the published kind-0 payload byte for byte.
 
 ```sh
-node build/app/index.js cli call getProfile '{"pubkey":"npub1a9nt4t78lm6...4u2q43kz0e","relays":["ws://127.0.0.1:7777"]}' --json
+node build/app/index.js cli getProfile --pubkey npub1jcwmcnx99v0xav7kplw7h0c33k8epajpr273xxzk3uuheg8elqas6frwzn --relays '["ws://127.0.0.1:7777"]' --json
 ```
 
 Captured output · getProfile · local relay read
@@ -190,17 +190,17 @@ Source relay: ws://127.0.0.1:7777
 Pass authors, kinds, and relays to queryEvents. Match the returned event IDs and content against the events stored by the local relay.
 
 ```sh
-node build/app/index.js cli call queryEvents '{"authors":["e966baafc7fef4...7b9caf14"],"kinds":[1],"relays":["ws://127.0.0.1:7777"]}' --json
+node build/app/index.js cli queryEvents --authors '["961dbc4cc52b1e6eb3d60fddebbf118d8f90f6411abd1318568f397ca0f9f83b"]' --kinds '[1]' --relays '["ws://127.0.0.1:7777"]' --json
 ```
 
 Captured output · queryEvents · kind 1 filter
 
 ```text
 Found 2 signed kind-1 events for this author
-ID: 80edd713cf91b2bf165bab...c50dd5751a4e
+ID: 3fd8c22c36210412161f20...5b141ddb19cc
 Content: Signed kind-1 note published and verified via local NIP-01 relay.
-Pipeline ID: c7043023dacdad7929...3cea5f165cf5
-Filter: authors=[1], kinds=[1] · EOSE received
+Pipeline ID: 3ec1d75c481ef6060d...a268ed5cbe6a
+getKind1Notes verified: 2 notes · EOSE received
 ```
 
 **Which filter fields narrow a queryEvents call to one agent's text notes?** authors and kinds: [1]. Combining authors with kinds: [1] instructs the relay to return only kind-1 text notes from that specific public key before EOSE.
@@ -220,14 +220,14 @@ NIP-44 v2 encrypts with ChaCha20 and authenticates with HMAC-SHA256 using an ECD
 Alice encrypts with encryptNip44 using Bob's npub. The 131-byte v2 base64 payload hides the plaintext, Bob decrypts the exact message, and a third key fails MAC verification.
 
 ```sh
-node build/app/index.js cli call encryptNip44 '{"privateKey":"$ALICE_KEY","recipientPubkey":"npub1fwdgg0agh...cqvhweft","plaintext":"Agent handoff token: relay-sync-verified"}' --json
+node build/app/index.js cli encryptNip44 --private-key "$ALICE_KEY" --recipient-pubkey npub1kd9uha8qf2wkzza2dj4jcd93kehttpu5435k6zszsgk787cu24zq3yy50n --plaintext "Agent handoff token: relay-sync-verified" --json
 ```
 
 Captured output · encryptNip44 -> decryptNip44
 
 ```text
 NIP-44 v2 ciphertext decrypts to exact plaintext
-Ciphertext (v2, 131B): AszIUHLEOAHOL/8j5aba2cDU...uIA5L17wehM=
+Ciphertext (v2, 131B): AjMkAO97hwbdY37BzjA1o8jg...fy5+vhq03fw=
 Decrypted by Bob: Agent handoff token: relay-sync-verified
 Plaintext in ciphertext: false · Wrong-key MAC: rejected
 ```
@@ -266,15 +266,15 @@ Use --kebab-case flags in interactive shells, --stdin for piped scripts, and nod
 Compare --input / --target-type flags against a piped camelCase JSON object on --stdin. Both decode to the exact same 64-character hex public key.
 
 ```sh
-printf '{"input":"npub1a9nt4t78l...2q43kz0e","targetType":"hex"}' | node build/app/index.js cli convertNip19 --stdin --json
+printf '{"input":"%s","targetType":"hex"}' "npub1jcwmcnx99v0xav7kplw7h0c33k8epajpr273xxzk3uuheg8elqas6frwzn" | node build/app/index.js cli convertNip19 --stdin --json
 ```
 
 Captured output · CLI flags & --stdin parity
 
 ```text
 Named flags and piped JSON decode to the exact same bytes
-Flags (--input / --target-type): e966baafc7fef4590f...8e017b9caf14
-Stdin ({"input","targetType"}):  e966baafc7fef4590f...8e017b9caf14
+Flags (--input / --target-type): 961dbc4cc52b1e6eb3...397ca0f9f83b
+Stdin ({"input","targetType"}):  961dbc4cc52b1e6eb3...397ca0f9f83b
 Exact 64-hex match: true
 ```
 
@@ -292,7 +292,7 @@ Captured output · MCP stdio · JSON-RPC 2.0
 MCP initialize, tools/list, and tools/call match CLI
 serverInfo: nostr (2024-11-05)
 tools/list count: 48 (matches CLI 48/48)
-tools/call convertNip19: e966baafc7fef4590f...8e017b9caf14
+tools/call convertNip19: 961dbc4cc52b1e6eb3...397ca0f9f83b
 CLI == MCP output parity: true
 ```
 

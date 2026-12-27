@@ -59,15 +59,26 @@ function check(file, frames) {
     "-",
   ]);
 
-  // Verify no unintended >2.0s silence gaps in the master audio track
+  // Verify no unintended >2.0s silence intervals (including opening/closing silence) in the master audio track
   if (frames === 2592) {
-    const silenceOut = NodeChildProcess.spawnSync(
+    const silenceResult = NodeChildProcess.spawnSync(
       "ffmpeg",
       ["-i", file, "-af", "silencedetect=n=-45dB:d=2.0", "-f", "null", "-"],
       { encoding: "utf8" },
-    ).stderr;
-    if (/silence_duration:\s*([0-9.]+)/.test(silenceOut)) {
-      throw new Error(`Unexpected >2.0s silence gap detected in ${file}:\n${silenceOut}`);
+    );
+    if (silenceResult.error) {
+      throw new Error(
+        `Failed to run ffmpeg silencedetect on ${file}: ${silenceResult.error.message}`,
+      );
+    }
+    if (silenceResult.status !== 0) {
+      throw new Error(
+        `ffmpeg silencedetect exited with status ${silenceResult.status} on ${file}:\n${silenceResult.stderr ?? ""}`,
+      );
+    }
+    const silenceOut = silenceResult.stderr ?? "";
+    if (/silence_start:\s*-?[0-9.]+|silence_duration:\s*[0-9.]+/.test(silenceOut)) {
+      throw new Error(`Unexpected >2.0s silence interval detected in ${file}:\n${silenceOut}`);
     }
   }
 
