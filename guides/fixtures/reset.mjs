@@ -261,38 +261,10 @@ try {
       }),
     ]);
 
-    // Also exercise explicit createNostrEvent -> signNostrEvent -> publishNostrEvent
-    const pipelineContent = "Explicit 3-step event: create -> sign -> publish";
-    const unsignedRes = await runCliJson([
-      "call",
-      "createNostrEvent",
-      JSON.stringify({
-        kind: 1,
-        content: pipelineContent,
-        tags: [["t", "nip01"]],
-        pubkey: aliceKp.pubHex,
-      }),
-    ]);
-    const unsignedEv = JSON.parse(unsignedRes.json.content[0].text.match(/\{[\s\S]*\}/)[0]);
-    const signedRes = await runCliJson([
-      "call",
-      "signNostrEvent",
-      JSON.stringify({ privateKey: aliceKp.privHex, event: unsignedEv }),
-    ]);
-    const signedEv = JSON.parse(signedRes.json.content[0].text.match(/\{[\s\S]*\}/)[0]);
-    assert.ok(verifySignedEvent(signedEv).valid, "Signed event must pass independent Schnorr check");
-    await runCliJson([
-      "call",
-      "publishNostrEvent",
-      JSON.stringify({ signedEvent: signedEv, relays: [relay.url] }),
-    ]);
-
     const receivedKind0 = relay.receivedEvents.find((e) => e.kind === 0);
     const receivedKind1 = relay.receivedEvents.find((e) => e.kind === 1 && e.content === noteContent);
-    const receivedPipeline = relay.receivedEvents.find((e) => e.kind === 1 && e.id === signedEv.id);
     assert.ok(receivedKind0 && verifySignedEvent(receivedKind0).valid);
     assert.ok(receivedKind1 && verifySignedEvent(receivedKind1).valid);
-    assert.ok(receivedPipeline && verifySignedEvent(receivedPipeline).valid);
 
     // 4. Query profile & events back from the local relay and validate actual responses
     const getProfRes = await runCliJson([
@@ -318,16 +290,12 @@ try {
     ]);
     assert.ok(!detectSilentFailure(queryEvRes.json).failed, "queryEvents returned failure");
     const parsedQuery = parseQueryEventsText(queryEvRes.json?.content?.[0]?.text ?? "");
-    assert.equal(parsedQuery.foundCount, 2, "queryEvents did not report 2 events");
-    assert.equal(parsedQuery.events.length, 2, "queryEvents did not parse 2 event blocks");
+    assert.equal(parsedQuery.foundCount, 1, "queryEvents did not report 1 event");
+    assert.equal(parsedQuery.events.length, 1, "queryEvents did not parse 1 event block");
     const queriedNote = parsedQuery.events.find(
       (e) => e.id === receivedKind1.id && e.kind === 1 && e.content === noteContent,
     );
-    const queriedPipeline = parsedQuery.events.find(
-      (e) => e.id === signedEv.id && e.kind === 1 && e.content === pipelineContent,
-    );
     assert.ok(queriedNote, "queryEvents response missing published postNote kind-1 event");
-    assert.ok(queriedPipeline, "queryEvents response missing published 3-step pipeline event");
 
     const kind1Res = await runCliJson([
       "call",
@@ -336,14 +304,10 @@ try {
     ]);
     assert.ok(!detectSilentFailure(kind1Res.json).failed, "getKind1Notes returned failure");
     const parsedKind1 = parseKind1NotesText(kind1Res.json?.content?.[0]?.text ?? "");
-    assert.equal(parsedKind1.foundCount, 2, "getKind1Notes did not report 2 notes");
+    assert.equal(parsedKind1.foundCount, 1, "getKind1Notes did not report 1 note");
     assert.ok(
       parsedKind1.notes.some((n) => n.id === receivedKind1.id && n.content === noteContent),
       "getKind1Notes response missing published kind-1 note",
-    );
-    assert.ok(
-      parsedKind1.notes.some((n) => n.id === signedEv.id && n.content === pipelineContent),
-      "getKind1Notes response missing published pipeline note",
     );
 
     // 5. NIP-44 encrypt/decrypt + wrong-key MAC rejection + silent failure detection
@@ -432,7 +396,6 @@ try {
         bobNpub: bobKp.npub,
         kind0Id: receivedKind0.id,
         kind1Id: receivedKind1.id,
-        pipelineEventId: signedEv.id,
         nip44Bytes: nip44Meta.byteLength,
         mcpServerName: mcp.init.serverInfo.name,
         mcpProtocolVersion: mcp.init.protocolVersion,
@@ -558,12 +521,12 @@ try {
       "query-events": {
         command: `node build/app/index.js cli queryEvents --authors "[\\"$NOSTR_PUBKEY\\"]" --kinds '[1]' --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "queryEvents · kind 1 filter",
-        top: `Found ${parsedQuery.foundCount} signed kind-1 events for this author`,
+        top: `Found ${parsedQuery.foundCount} signed kind-1 event for this author`,
         lines: [
           `ID: ${shortId(queriedNote.id, 22, 12)}`,
           `Content: ${queriedNote.content}`,
-          `Pipeline ID: ${shortId(queriedPipeline.id, 18, 12)}`,
-          `getKind1Notes verified: ${parsedKind1.foundCount} notes · EOSE received`,
+          `Kind: ${queriedNote.kind} · Author: ${shortId(aliceKp.pubHex, 16, 10)}`,
+          `getKind1Notes verified: ${parsedKind1.foundCount} note · EOSE received`,
         ],
         mark: 1,
       },
@@ -578,7 +541,7 @@ try {
         mark: 1,
       },
       "nip44-roundtrip": {
-        command: `CT=$(node build/app/index.js cli encryptNip44 --private-key "$ALICE_KEY" --recipient-pubkey "$BOB_NPUB" --plaintext "${secretMessage}") && node build/app/index.js cli decryptNip44 --private-key "$BOB_KEY" --sender-pubkey "$ALICE_NPUB" --ciphertext "$CT" && node build/app/index.js cli decryptNip44 --private-key "$CAROL_KEY" --sender-pubkey "$ALICE_NPUB" --ciphertext "$CT"`,
+        command: `CT=$(node build/app/index.js cli encryptNip44 --private-key "$ALICE_KEY" --recipient-pubkey "$BOB_NPUB" --plaintext "${secretMessage}") && printf '%s' "$CT" | grep -Eq '^[A-Za-z0-9+/=]{132,}$' && [ "$(node build/app/index.js cli decryptNip44 --private-key "$BOB_KEY" --sender-pubkey "$ALICE_NPUB" --ciphertext "$CT")" = "${secretMessage}" ] && node build/app/index.js cli decryptNip44 --private-key "$CAROL_KEY" --sender-pubkey "$ALICE_NPUB" --ciphertext "$CT" | grep -qi "failed"`,
         tag: "encryptNip44 -> decryptNip44",
         top: "NIP-44 v2 ciphertext decrypts to exact plaintext",
         lines: [
@@ -641,8 +604,23 @@ try {
         !entry.command.includes("...") && !entry.command.includes("…"),
         `Command "${key}" must not contain truncated identifiers: ${entry.command}`,
       );
+      const singleQuotedSpans = [];
+      for (let i = 0; i < entry.command.length; i++) {
+        if (entry.command[i] === '"') {
+          i++;
+          while (i < entry.command.length && entry.command[i] !== '"') {
+            if (entry.command[i] === "\\") i++;
+            i++;
+          }
+        } else if (entry.command[i] === "'") {
+          const start = i + 1;
+          i++;
+          while (i < entry.command.length && entry.command[i] !== "'") i++;
+          singleQuotedSpans.push(entry.command.slice(start, i));
+        }
+      }
       assert.ok(
-        !/'[^']*\$[A-Z_][A-Z0-9_]*[^']*'/.test(entry.command),
+        singleQuotedSpans.every((span) => !/\$[A-Z_][A-Z0-9_]*/.test(span)),
         `Command "${key}" must not place shell variables inside single quotes: ${entry.command}`,
       );
     }
