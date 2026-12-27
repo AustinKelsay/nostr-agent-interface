@@ -549,14 +549,14 @@ try {
         mark: 0,
       },
       "query-profile": {
-        command: `node build/app/index.js cli getProfile --pubkey ${aliceKp.npub} --relays '["${DISPLAY_RELAY}"]' --json`,
+        command: `node build/app/index.js cli getProfile --pubkey "$NOSTR_NPUB" --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "getProfile · local relay read",
         top: "Profile metadata fetched back from local relay",
         lines: validatedProfileLines.concat([`Source relay: ${DISPLAY_RELAY}`]),
         mark: 0,
       },
       "query-events": {
-        command: `node build/app/index.js cli queryEvents --authors '["${aliceKp.pubHex}"]' --kinds '[1]' --relays '["${DISPLAY_RELAY}"]' --json`,
+        command: `node build/app/index.js cli queryEvents --authors "[\\"$NOSTR_PUBKEY\\"]" --kinds '[1]' --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "queryEvents · kind 1 filter",
         top: `Found ${parsedQuery.foundCount} signed kind-1 events for this author`,
         lines: [
@@ -578,7 +578,7 @@ try {
         mark: 1,
       },
       "nip44-roundtrip": {
-        command: `node build/app/index.js cli encryptNip44 --private-key "$ALICE_KEY" --recipient-pubkey ${bobKp.npub} --plaintext "${secretMessage}" --json`,
+        command: `CT=$(node build/app/index.js cli encryptNip44 --private-key "$ALICE_KEY" --recipient-pubkey "$BOB_NPUB" --plaintext "${secretMessage}") && node build/app/index.js cli decryptNip44 --private-key "$BOB_KEY" --sender-pubkey "$ALICE_NPUB" --ciphertext "$CT" && node build/app/index.js cli decryptNip44 --private-key "$CAROL_KEY" --sender-pubkey "$ALICE_NPUB" --ciphertext "$CT"`,
         tag: "encryptNip44 -> decryptNip44",
         top: "NIP-44 v2 ciphertext decrypts to exact plaintext",
         lines: [

@@ -38,11 +38,11 @@ function validateScoreAudio(filePath) {
   const probe = JSON.parse(
     NodeChildProcess.execFileSync(
       "ffprobe",
-      ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath],
+      ["-v", "error", "-select_streams", "a:0", "-show_streams", "-show_format", "-of", "json", filePath],
       { encoding: "utf8" },
     ),
   );
-  const audioStream = (probe.streams ?? []).find((s) => s.codec_type === "audio");
+  const audioStream = (probe.streams ?? [])[0];
   if (!audioStream) {
     throw new Error(`Score file ${filePath} does not contain an audio stream.`);
   }
@@ -80,6 +80,8 @@ function extractAudioEnvelope(filePath, binsPerSec = 48) {
       String(VIDEO_DURATION_SEC),
       "-i",
       filePath,
+      "-map",
+      "0:a:0",
       "-ac",
       "1",
       "-ar",
@@ -564,7 +566,7 @@ if (mode === "proof") {
       "-map",
       "0:v",
       "-map",
-      "1:a",
+      "1:a:0",
       "-map_chapters",
       "2",
       "-c:v",

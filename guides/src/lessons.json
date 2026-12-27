@@ -12,7 +12,7 @@
     "CLI · Relay · MCP",
     "48-tool index"
   ],
-  "prep": "Run npm ci and npm run build from the repository root. Before the publish and query exercises, start the local NIP-01 relay in a second terminal with node evals/env/local-relay.mjs --port 7777 (press Ctrl+C to stop it when done). Export NOSTR_PRIVKEY / ALICE_KEY in your shell instead of pasting nsec into transcripts or logs.",
+  "prep": "Run npm ci and npm run build from the repository root. Before the publish and query exercises, start the local NIP-01 relay in a second terminal with node evals/env/local-relay.mjs --port 7777 (press Ctrl+C to stop it when done). From Chapter 02's createKeypair output, export NOSTR_PRIVKEY, NOSTR_PUBKEY, and NOSTR_NPUB (and generate ephemeral ALICE_KEY/ALICE_NPUB, BOB_KEY/BOB_NPUB, and CAROL_KEY via createKeypair for Chapter 05) instead of pasting nsec into transcripts or logs.",
   "lessons": [
     [
       "discover",
@@ -166,8 +166,8 @@
         ],
         [
           "Run a NIP-44 roundtrip",
-          "Encrypt for Bob and verify exact decryption.",
-          "Alice encrypts with encryptNip44 using Bob's npub. The 131-byte v2 base64 payload hides the plaintext, Bob decrypts the exact message, and a third key fails MAC verification.",
+          "Encrypt for Bob, decrypt, and check wrong-key MAC.",
+          "Export Alice, Bob, and Carol keys from createKeypair. Encrypt to BOB_NPUB, decrypt with BOB_KEY to confirm exact plaintext recovery, and verify CAROL_KEY fails MAC.",
           "nip44-roundtrip"
         ],
         [
