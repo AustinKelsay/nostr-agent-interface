@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "project": "nostr-agent-interface",
-  "commit": "f195f9b50280ca16d36068c5dfea80cfb3ac564f",
-  "builtAt": "2026-12-27T00:56:35.298Z",
+  "commit": "5cdf893dfda796bef7fed126100ab84fa3f191cb",
+  "builtAt": "2026-12-27T01:01:38.139Z",
   "qaPassed": true,
   "formats": [
     "html",
