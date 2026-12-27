@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "project": "nostr-agent-interface",
-  "commit": "b483e92a042b9d2bac004feca7de05012ed2305b",
-  "evaluatedAt": "2026-12-27T00:48:46.198Z",
+  "commit": "f195f9b50280ca16d36068c5dfea80cfb3ac564f",
+  "evaluatedAt": "2026-12-27T00:56:35.128Z",
   "status": "pass",
   "summary": "All 6 hermetic hard gates passed against an ephemeral local NIP-01 relay, independent secp256k1/bech32 oracle, NIP-44 crypto roundtrip, silent-failure checks, and live MCP stdio parity.",
   "environment": "hermetic-local-nip01-relay-and-mcp-stdio (darwin/arm64 v26.15.1)",
@@ -13,7 +13,7 @@
   "metrics": [
     [
       "catalog_and_schemas_ms",
-      98
+      99
     ],
     [
       "catalog_tool_count",
@@ -21,11 +21,11 @@
     ],
     [
       "keys_and_nip19_oracle_ms",
-      598
+      604
     ],
     [
       "relay_publish_and_query_ms",
-      994
+      967
     ],
     [
       "relay_events_verified",
@@ -33,15 +33,15 @@
     ],
     [
       "nip44_roundtrip_ms",
-      438
+      431
     ],
     [
       "error_handling_and_silent_failures_ms",
-      601
+      595
     ],
     [
       "mcp_stdio_and_cli_parity_ms",
-      250
+      215
     ],
     [
       "tools_verified",
