@@ -456,7 +456,7 @@ try {
         mark: 1,
       },
       "nip19-nprofile": {
-        command: `node build/app/index.js cli convertNip19 --input ${aliceKp.pubHex} --target-type nprofile --relays '["${DISPLAY_RELAY}"]' --json`,
+        command: `node build/app/index.js cli convertNip19 --input "$NOSTR_PUBKEY" --target-type nprofile --relays '["${DISPLAY_RELAY}"]' --json`,
         tag: "convertNip19 · TLV nprofile",
         top: "Encode pubkey + relay routing hint into one pointer",
         lines: [
@@ -573,7 +573,7 @@ try {
         mark: 1,
       },
       "transport-cli": {
-        command: `printf '{"input":"%s","targetType":"hex"}' "${aliceKp.npub}" | node build/app/index.js cli convertNip19 --stdin --json`,
+        command: `printf '{"input":"%s","targetType":"hex"}' "$NOSTR_NPUB" | node build/app/index.js cli convertNip19 --stdin --json`,
         tag: "CLI flags & --stdin parity",
         top: "Named flags and piped JSON decode to the exact same bytes",
         lines: [

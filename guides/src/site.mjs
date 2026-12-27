@@ -333,6 +333,11 @@ for (const [j, [key, h, d, q, a, b, why, steps, right]] of lessons.entries()) {
     ),
   );
 
+  const printLead =
+    j === 0
+      ? d +
+        " Prerequisites: run npm ci && npm run build first; export NOSTR_PRIVKEY, NOSTR_PUBKEY, and NOSTR_NPUB from Ch 02's createKeypair (and ALICE_KEY/ALICE_NPUB, BOB_KEY/BOB_NPUB, CAROL_KEY for Ch 05)."
+      : d;
   printHtml +=
     '<article><div class="pagehead">' +
     title(name + "   /   " + source) +
@@ -340,7 +345,7 @@ for (const [j, [key, h, d, q, a, b, why, steps, right]] of lessons.entries()) {
     "</div><h2>" +
     esc(h) +
     "</h2><p>" +
-    prose(d) +
+    prose(printLead) +
     '</p><div class="rows">' +
     steps.map((s, i) => step(s, i, true)).join("") +
     '</div><div class="answer"><strong>' +

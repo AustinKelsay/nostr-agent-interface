@@ -83,8 +83,8 @@ Captured output · createKeypair · nsec redacted
 
 ```text
 secp256k1 keypair verified by independent oracle
-Public Key (hex):  a46df295062dd41bee...640c9aad1145
-Public Key (npub): npub153kl99gx9h2phm4...4dz9zsz9gjam
+Public Key (hex):  c6da20c2c602df61e0...a2d5a147002b
+Public Key (npub): npub1cmdzpskxqt0krcr...28qq4syv06vd
 Private Key (hex): [REDACTED — never log or commit]
 Private Key (nsec): [REDACTED — store in vault/env]
 ```
@@ -94,7 +94,7 @@ Private Key (nsec): [REDACTED — store in vault/env]
 Pass the public hex with targetType nprofile and a relays array. Independent bech32 TLV decoding confirms type 0 holds the 32-byte pubkey and type 1 carries the relay URL.
 
 ```sh
-node build/app/index.js cli convertNip19 --input a46df295062dd41beeb2c22642c200fe3c5808b023a8245dd66e640c9aad1145 --target-type nprofile --relays '["ws://127.0.0.1:7777"]' --json
+node build/app/index.js cli convertNip19 --input "$NOSTR_PUBKEY" --target-type nprofile --relays '["ws://127.0.0.1:7777"]' --json
 ```
 
 Captured output · convertNip19 · TLV nprofile
@@ -103,7 +103,7 @@ Captured output · convertNip19 · TLV nprofile
 Encode pubkey + relay routing hint into one pointer
 Conversion successful!
 Target: nprofile (TLV type 0 = pubkey, type 1 = relay)
-Result: nprofile1qqs2gm0jj5rzm4q...8gmnwdeh0t82pl
+Result: nprofile1qqsvdk3qctrq9hm...8gmnwdehtm9pca
 Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777
 ```
 
@@ -132,7 +132,7 @@ Captured output · createProfile · kind 0
 ```text
 Profile published to 1/1 local relays
 Kind: 0 (NIP-01 profile metadata)
-Event ID: 06563501d0957b393375...3aee62c86a51
+Event ID: 87b4bbed3d0f13578835...a0dc4e27b20a
 Name: NAI Field Guide Bot
 Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid
 ```
@@ -149,8 +149,8 @@ Captured output · postNote · kind 1
 
 ```text
 Note published to 1/1 local relays
-Note ID: 22002ec2c6bdf6d0fcae...31ef55f1f210
-Author:  npub153kl99gx9h2phm4...z9zsz9gjam
+Note ID: 4818396a1814d2e36be7...9a22197720c0
+Author:  npub1cmdzpskxqt0krcr...qq4syv06vd
 Content: "Signed kind-1 note published and verified via local NIP-01 relay."
 Relay ACK: ["OK", event_id, true, ""] · Schnorr valid
 ```
@@ -197,9 +197,9 @@ Captured output · queryEvents · kind 1 filter
 
 ```text
 Found 1 signed kind-1 event for this author
-ID: 22002ec2c6bdf6d0fcae9b...31ef55f1f210
+ID: 4818396a1814d2e36be70f...9a22197720c0
 Content: Signed kind-1 note published and verified via local NIP-01 relay.
-Kind: 1 · Author: a46df295062dd41b...0c9aad1145
+Kind: 1 · Author: c6da20c2c602df61...d5a147002b
 getKind1Notes verified: 1 note · EOSE received
 ```
 
@@ -227,7 +227,7 @@ Captured output · encryptNip44 -> decryptNip44
 
 ```text
 NIP-44 v2 ciphertext decrypts to exact plaintext
-Ciphertext (v2, 131B): AoNDL32gpc48j2nRIzktpdsS...pCFaaTEA1oI=
+Ciphertext (v2, 131B): AoTXIJtUTP9OBEP7Q2hdQYqj...M6FzFmgxdqU=
 Decrypted by Bob: Agent handoff token: relay-sync-verified
 Plaintext in ciphertext: false · Wrong-key MAC: rejected
 ```
@@ -266,15 +266,15 @@ Use --kebab-case flags in interactive shells, --stdin for piped scripts, and nod
 Compare --input / --target-type flags against a piped camelCase JSON object on --stdin. Both decode to the exact same 64-character hex public key.
 
 ```sh
-printf '{"input":"%s","targetType":"hex"}' "npub153kl99gx9h2phm4jcgny9ssqlc79sz9syw5zghwkdejqex4dz9zsz9gjam" | node build/app/index.js cli convertNip19 --stdin --json
+printf '{"input":"%s","targetType":"hex"}' "$NOSTR_NPUB" | node build/app/index.js cli convertNip19 --stdin --json
 ```
 
 Captured output · CLI flags & --stdin parity
 
 ```text
 Named flags and piped JSON decode to the exact same bytes
-Flags (--input / --target-type): a46df295062dd41bee...640c9aad1145
-Stdin ({"input","targetType"}):  a46df295062dd41bee...640c9aad1145
+Flags (--input / --target-type): c6da20c2c602df61e0...a2d5a147002b
+Stdin ({"input","targetType"}):  c6da20c2c602df61e0...a2d5a147002b
 Exact 64-hex match: true
 ```
 
@@ -292,7 +292,7 @@ Captured output · MCP stdio · JSON-RPC 2.0
 MCP initialize, tools/list, and tools/call match CLI
 serverInfo: nostr (2024-11-05)
 tools/list count: 48 (matches CLI 48/48)
-tools/call convertNip19: a46df295062dd41bee...640c9aad1145
+tools/call convertNip19: c6da20c2c602df61e0...a2d5a147002b
 CLI == MCP output parity: true
 ```
 
