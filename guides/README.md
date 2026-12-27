@@ -73,18 +73,18 @@ A Nostr private key is a 32-byte secp256k1 scalar. Derive the x-only public key 
 
 ### 2. Create an ephemeral keypair
 
-Call createKeypair with --format both --json. Capture the public hex and npub for agent identity, and scrub Private Key (hex) and Private Key (nsec) from any saved output.
+Capture createKeypair --format both into a shell variable without printing secrets to the terminal, export NOSTR_PRIVKEY, NOSTR_PUBKEY, and NOSTR_NPUB, unset the raw buffer, and echo only NOSTR_NPUB.
 
 ```sh
-node build/app/index.js cli createKeypair --format both --json
+KP=$(node build/app/index.js cli createKeypair --format both) && export NOSTR_PRIVKEY=$(awk '/Private Key \(hex\):/{print $4}' <<<"$KP") NOSTR_PUBKEY=$(awk '/Public Key \(hex\):/{print $4}' <<<"$KP") NOSTR_NPUB=$(awk '/Public Key \(npub\):/{print $4}' <<<"$KP") && unset KP && echo "NOSTR_NPUB=$NOSTR_NPUB"
 ```
 
 Captured output · createKeypair · nsec redacted
 
 ```text
 secp256k1 keypair verified by independent oracle
-Public Key (hex):  c6da20c2c602df61e0...a2d5a147002b
-Public Key (npub): npub1cmdzpskxqt0krcr...28qq4syv06vd
+Public Key (hex):  5ab2abbdb97832dfab...709155201e7c
+Public Key (npub): npub1t2e2h0de0qedl2e...fqre7qxdum29
 Private Key (hex): [REDACTED — never log or commit]
 Private Key (nsec): [REDACTED — store in vault/env]
 ```
@@ -103,7 +103,7 @@ Captured output · convertNip19 · TLV nprofile
 Encode pubkey + relay routing hint into one pointer
 Conversion successful!
 Target: nprofile (TLV type 0 = pubkey, type 1 = relay)
-Result: nprofile1qqsvdk3qctrq9hm...8gmnwdehtm9pca
+Result: nprofile1qqs94v4thkuhsvk...8gmnwdehkeceat
 Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777
 ```
 
@@ -132,7 +132,7 @@ Captured output · createProfile · kind 0
 ```text
 Profile published to 1/1 local relays
 Kind: 0 (NIP-01 profile metadata)
-Event ID: 87b4bbed3d0f13578835...a0dc4e27b20a
+Event ID: 2582692565f29a16bf32...19a9c986a8ec
 Name: NAI Field Guide Bot
 Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid
 ```
@@ -149,8 +149,8 @@ Captured output · postNote · kind 1
 
 ```text
 Note published to 1/1 local relays
-Note ID: 4818396a1814d2e36be7...9a22197720c0
-Author:  npub1cmdzpskxqt0krcr...qq4syv06vd
+Note ID: 65a756b9d7d969157ac8...74a9a02d863b
+Author:  npub1t2e2h0de0qedl2e...re7qxdum29
 Content: "Signed kind-1 note published and verified via local NIP-01 relay."
 Relay ACK: ["OK", event_id, true, ""] · Schnorr valid
 ```
@@ -197,9 +197,9 @@ Captured output · queryEvents · kind 1 filter
 
 ```text
 Found 1 signed kind-1 event for this author
-ID: 4818396a1814d2e36be70f...9a22197720c0
+ID: 65a756b9d7d969157ac847...74a9a02d863b
 Content: Signed kind-1 note published and verified via local NIP-01 relay.
-Kind: 1 · Author: c6da20c2c602df61...d5a147002b
+Kind: 1 · Author: 5ab2abbdb97832df...9155201e7c
 getKind1Notes verified: 1 note · EOSE received
 ```
 
@@ -227,7 +227,7 @@ Captured output · encryptNip44 -> decryptNip44
 
 ```text
 NIP-44 v2 ciphertext decrypts to exact plaintext
-Ciphertext (v2, 131B): AoTXIJtUTP9OBEP7Q2hdQYqj...M6FzFmgxdqU=
+Ciphertext (v2, 131B): AgM5Cx42V7zzl3QabKQHoqh8...EXf1v7VWsoU=
 Decrypted by Bob: Agent handoff token: relay-sync-verified
 Plaintext in ciphertext: false · Wrong-key MAC: rejected
 ```
@@ -273,8 +273,8 @@ Captured output · CLI flags & --stdin parity
 
 ```text
 Named flags and piped JSON decode to the exact same bytes
-Flags (--input / --target-type): c6da20c2c602df61e0...a2d5a147002b
-Stdin ({"input","targetType"}):  c6da20c2c602df61e0...a2d5a147002b
+Flags (--input / --target-type): 5ab2abbdb97832dfab...709155201e7c
+Stdin ({"input","targetType"}):  5ab2abbdb97832dfab...709155201e7c
 Exact 64-hex match: true
 ```
 
@@ -292,7 +292,7 @@ Captured output · MCP stdio · JSON-RPC 2.0
 MCP initialize, tools/list, and tools/call match CLI
 serverInfo: nostr (2024-11-05)
 tools/list count: 48 (matches CLI 48/48)
-tools/call convertNip19: c6da20c2c602df61e0...a2d5a147002b
+tools/call convertNip19: 5ab2abbdb97832dfab...709155201e7c
 CLI == MCP output parity: true
 ```
 

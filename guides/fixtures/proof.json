@@ -2,12 +2,12 @@
   "meta": {
     "toolCount": 48,
     "relayExample": "ws://127.0.0.1:7777",
-    "pubHex": "c6da20c2c602df61e06784a74a5296dd0c4a91074f5ba04a03c4a2d5a147002b",
-    "npub": "npub1cmdzpskxqt0krcr8sjn5555km5xy4yg8fad6qjsrcj3dtg28qq4syv06vd",
-    "nprofile": "nprofile1qqsvdk3qctrq9hmpupncff6222td6rz2jyr57kaqfgpufgk459rsq2cpzdmhxw309ucnydewxqhrqt338gmnwdehtm9pca",
-    "bobNpub": "npub1j4z8l9h0qzugqmw7yzy0yr3nnk9fat4hqp4flhq20khgdvujlqrs5q5znn",
-    "kind0Id": "87b4bbed3d0f13578835565a824dabdf5765f3538203b7c663aea0dc4e27b20a",
-    "kind1Id": "4818396a1814d2e36be70f41f4988a066379c84bf24672b6cbb59a22197720c0",
+    "pubHex": "5ab2abbdb97832dfab2f58f679d49137217fb0605b9cde497fc0709155201e7c",
+    "npub": "npub1t2e2h0de0qedl2e0trm8n4y3xushlvrqtwwdujtlcpcfz4fqre7qxdum29",
+    "nprofile": "nprofile1qqs94v4thkuhsvkl4vh43ane6jgnwgtlkps9h8x7f9luquy325spulqpzdmhxw309ucnydewxqhrqt338gmnwdehkeceat",
+    "bobNpub": "npub1khschxd7mvnr0hyctz29vck5uk6vzs7g9zfg3hqh4ytdgreggghsthsqsc",
+    "kind0Id": "2582692565f29a16bf32bf2b0df8f3a32d22377f05293d23fc0719a9c986a8ec",
+    "kind1Id": "65a756b9d7d969157ac847a1e99096df2f4faa338d891463822674a9a02d863b",
     "nip44Bytes": 131,
     "mcpServerName": "nostr",
     "mcpProtocolVersion": "2024-11-05"
@@ -57,12 +57,12 @@
     "mark": 0
   },
   "keypair-safe": {
-    "command": "node build/app/index.js cli createKeypair --format both --json",
+    "command": "KP=$(node build/app/index.js cli createKeypair --format both) && export NOSTR_PRIVKEY=$(awk '/Private Key \\(hex\\):/{print $4}' <<<\"$KP\") NOSTR_PUBKEY=$(awk '/Public Key \\(hex\\):/{print $4}' <<<\"$KP\") NOSTR_NPUB=$(awk '/Public Key \\(npub\\):/{print $4}' <<<\"$KP\") && unset KP && echo \"NOSTR_NPUB=$NOSTR_NPUB\"",
     "tag": "createKeypair · nsec redacted",
     "top": "secp256k1 keypair verified by independent oracle",
     "lines": [
-      "Public Key (hex):  c6da20c2c602df61e0...a2d5a147002b",
-      "Public Key (npub): npub1cmdzpskxqt0krcr...28qq4syv06vd",
+      "Public Key (hex):  5ab2abbdb97832dfab...709155201e7c",
+      "Public Key (npub): npub1t2e2h0de0qedl2e...fqre7qxdum29",
       "Private Key (hex): [REDACTED — never log or commit]",
       "Private Key (nsec): [REDACTED — store in vault/env]"
     ],
@@ -75,7 +75,7 @@
     "lines": [
       "Conversion successful!",
       "Target: nprofile (TLV type 0 = pubkey, type 1 = relay)",
-      "Result: nprofile1qqsvdk3qctrq9hm...8gmnwdehtm9pca",
+      "Result: nprofile1qqs94v4thkuhsvk...8gmnwdehkeceat",
       "Oracle check: HRP=nprofile, relay=ws://127.0.0.1:7777"
     ],
     "mark": 2
@@ -96,7 +96,7 @@
     "top": "Profile published to 1/1 local relays",
     "lines": [
       "Kind: 0 (NIP-01 profile metadata)",
-      "Event ID: 87b4bbed3d0f13578835...a0dc4e27b20a",
+      "Event ID: 2582692565f29a16bf32...19a9c986a8ec",
       "Name: NAI Field Guide Bot",
       "Oracle: SHA-256 ID valid · BIP-340 Schnorr signature valid"
     ],
@@ -107,8 +107,8 @@
     "tag": "postNote · kind 1",
     "top": "Note published to 1/1 local relays",
     "lines": [
-      "Note ID: 4818396a1814d2e36be7...9a22197720c0",
-      "Author:  npub1cmdzpskxqt0krcr...qq4syv06vd",
+      "Note ID: 65a756b9d7d969157ac8...74a9a02d863b",
+      "Author:  npub1t2e2h0de0qedl2e...re7qxdum29",
       "Content: \"Signed kind-1 note published and verified via local NIP-01 relay.\"",
       "Relay ACK: [\"OK\", event_id, true, \"\"] · Schnorr valid"
     ],
@@ -141,9 +141,9 @@
     "tag": "queryEvents · kind 1 filter",
     "top": "Found 1 signed kind-1 event for this author",
     "lines": [
-      "ID: 4818396a1814d2e36be70f...9a22197720c0",
+      "ID: 65a756b9d7d969157ac847...74a9a02d863b",
       "Content: Signed kind-1 note published and verified via local NIP-01 relay.",
-      "Kind: 1 · Author: c6da20c2c602df61...d5a147002b",
+      "Kind: 1 · Author: 5ab2abbdb97832df...9155201e7c",
       "getKind1Notes verified: 1 note · EOSE received"
     ],
     "mark": 1
@@ -163,7 +163,7 @@
     "tag": "encryptNip44 -> decryptNip44",
     "top": "NIP-44 v2 ciphertext decrypts to exact plaintext",
     "lines": [
-      "Ciphertext (v2, 131B): AoTXIJtUTP9OBEP7Q2hdQYqj...M6FzFmgxdqU=",
+      "Ciphertext (v2, 131B): AgM5Cx42V7zzl3QabKQHoqh8...EXf1v7VWsoU=",
       "Decrypted by Bob: Agent handoff token: relay-sync-verified",
       "Plaintext in ciphertext: false · Wrong-key MAC: rejected"
     ],
@@ -195,8 +195,8 @@
     "tag": "CLI flags & --stdin parity",
     "top": "Named flags and piped JSON decode to the exact same bytes",
     "lines": [
-      "Flags (--input / --target-type): c6da20c2c602df61e0...a2d5a147002b",
-      "Stdin ({\"input\",\"targetType\"}):  c6da20c2c602df61e0...a2d5a147002b",
+      "Flags (--input / --target-type): 5ab2abbdb97832dfab...709155201e7c",
+      "Stdin ({\"input\",\"targetType\"}):  5ab2abbdb97832dfab...709155201e7c",
       "Exact 64-hex match: true"
     ],
     "mark": 2
@@ -208,7 +208,7 @@
     "lines": [
       "serverInfo: nostr (2024-11-05)",
       "tools/list count: 48 (matches CLI 48/48)",
-      "tools/call convertNip19: c6da20c2c602df61e0...a2d5a147002b",
+      "tools/call convertNip19: 5ab2abbdb97832dfab...709155201e7c",
       "CLI == MCP output parity: true"
     ],
     "mark": 3

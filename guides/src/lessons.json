@@ -67,8 +67,8 @@
         ],
         [
           "Create an ephemeral keypair",
-          "Generate hex and bech32 forms with createKeypair.",
-          "Call createKeypair with --format both --json. Capture the public hex and npub for agent identity, and scrub Private Key (hex) and Private Key (nsec) from any saved output.",
+          "Capture keys silently and export NOSTR_PRIVKEY/PUBKEY/NPUB.",
+          "Capture createKeypair --format both into a shell variable without printing secrets to the terminal, export NOSTR_PRIVKEY, NOSTR_PUBKEY, and NOSTR_NPUB, unset the raw buffer, and echo only NOSTR_NPUB.",
           "keypair-safe"
         ],
         [

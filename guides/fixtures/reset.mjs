@@ -444,7 +444,7 @@ try {
         mark: 0,
       },
       "keypair-safe": {
-        command: "node build/app/index.js cli createKeypair --format both --json",
+        command: `KP=$(node build/app/index.js cli createKeypair --format both) && export NOSTR_PRIVKEY=$(awk '/Private Key \\(hex\\):/{print $4}' <<<"$KP") NOSTR_PUBKEY=$(awk '/Public Key \\(hex\\):/{print $4}' <<<"$KP") NOSTR_NPUB=$(awk '/Public Key \\(npub\\):/{print $4}' <<<"$KP") && unset KP && echo "NOSTR_NPUB=$NOSTR_NPUB"`,
         tag: "createKeypair · nsec redacted",
         top: "secp256k1 keypair verified by independent oracle",
         lines: [
